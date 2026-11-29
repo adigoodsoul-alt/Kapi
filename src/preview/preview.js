@@ -6,12 +6,14 @@ import { SpriteBank } from '../render/sprites.js';
 import {drawProp,previewProp} from '../render/props.js';
 import {previewEmotions} from '../render/emotions.js';
 import {previewGeometry} from '../render/frame-geometry.js';
+import {PreviewPaintCache} from './paint-cache.js';
 
 const bank = new SpriteBank();
 const cards = [];
 let set = null;
 let frameRequest = null;
 let reportedReady = false;
+let visibilityObserver=null;
 
 window.kapi.onSprites(async payload => {
   if (!await bank.apply(payload.set, payload.baseUrl, payload.version)) return;
@@ -22,6 +24,14 @@ window.kapi.onSprites(async payload => {
 function build() {
   if (frameRequest !== null) cancelAnimationFrame(frameRequest);
   frameRequest = null;
+  visibilityObserver?.disconnect();
+  const observed=new Map();
+  visibilityObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      const card=observed.get(entry.target);
+      if(card)card.visible=entry.isIntersecting;
+    }
+  },{root:document.querySelector('main'),rootMargin:'100px'}):null;
   const grid = document.getElementById('grid');
   grid.innerHTML = '';
   cards.length = 0;
@@ -77,8 +87,11 @@ function build() {
     const animator = new Animator();
     animator.apply(set);
     animator.update(name, 0, 0);
-    cards.push({ ctx: canvas.getContext('2d'), animator, name, scale, canvas,baseY,
-      elapsed: 0, serial: 0, period: name==='living_butterfly'?4.6:previewPeriod(a) });
+    const item={ ctx: canvas.getContext('2d'), animator, name, scale, canvas,baseY,
+      elapsed: 0, serial: 0, period: name==='living_butterfly'?4.6:previewPeriod(a),
+      visible:!visibilityObserver,paint:new PreviewPaintCache()};
+    cards.push(item);
+    if(visibilityObserver){observed.set(card,item);visibilityObserver.observe(card);}
   }
 
   showProblems();
@@ -102,6 +115,11 @@ function tick(now) {
       card.serial++;
     }
     const view = card.animator.update(card.name, card.serial, dt);
+    if(!card.visible)continue;
+    const frameBox=bank.box(view.anim,view.frame);
+    const prop=previewProp(view,card.elapsed,frameBox);
+    const effects=previewEmotions(view,frameBox,card.elapsed,set.emotionEffects);
+    if(!card.paint.needsPaint(true,view,prop,effects))continue;
     const ctx = card.ctx;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, card.canvas.width, card.canvas.height);
@@ -117,12 +135,11 @@ function tick(now) {
     const w = a.frameW * card.scale, h = a.frameH * card.scale;
     ctx.drawImage(img, view.frame * a.frameW, 0, a.frameW, a.frameH,
       Math.round((card.canvas.width - w) / 2), card.baseY - h, w, h);
-    const frameBox=bank.box(a,view.frame);
-    drawProp(ctx,previewProp(view,card.elapsed,frameBox),card.canvas.width/2,card.baseY,1,card.scale);
-    for(const effect of previewEmotions(view,frameBox,card.elapsed,set.emotionEffects))
+    drawProp(ctx,prop,card.canvas.width/2,card.baseY,1,card.scale);
+    for(const effect of effects)
       drawProp(ctx,effect,card.canvas.width/2,card.baseY,1,card.scale);
   }
-  if (!reportedReady && cards.length) {
+  if (!reportedReady && cards.some(card=>card.paint.last!==null)) {
     reportedReady = true;
     window.kapi.ready();
   }

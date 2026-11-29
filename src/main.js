@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
 
 import { loadSprites, formatProblems } from './render/manifest.js';
 import { STATES } from './behavior/states.js';
@@ -445,11 +446,30 @@ app.whenReady().then(() => {
   });
 
   if (selfTest) {
+    // Benchmark only in a bounded selftest. Electron samples CPU itself;
+    // no process-table inspection or external performance service.
+    let perfTimer=null;
     const deadline = Date.now() + 20000;
     const ready = setInterval(() => {
       if (overlayReady && (!process.env.KAPI_PREVIEW || previewReady)) {
         clearInterval(ready);
+        if(process.env.KAPI_PERF==='1'){
+          const sample=()=>{
+            const m=app.getAppMetrics();
+            const sum=f=>m.reduce((n,p)=>n+f(p),0);
+            console.log('PERF '+JSON.stringify({
+              logicalCPU:os.cpus().length,processes:m.length,pids:m.map(p=>p.pid),
+              cpuPercentSum:sum(p=>p.cpu.percentCPUUsage),
+              workingMiB:sum(p=>p.memory.workingSetSize)/1024,
+              privateMiB:sum(p=>p.memory.privateBytes??0)/1024,
+              gpuProcessCPU:sum(p=>p.type==='GPU'?p.cpu.percentCPUUsage:0)
+            }));
+          };
+          app.getAppMetrics(); // prime the delta-based CPU sampler
+          perfTimer=setInterval(sample,2000);
+        }
         setTimeout(() => {
+          clearInterval(perfTimer);
           if (overlayReady && (!process.env.KAPI_PREVIEW || previewReady)) console.log('selftest ok');
           else console.error('selftest failed: renderer lost after readiness');
           app.quit();

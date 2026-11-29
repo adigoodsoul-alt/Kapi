@@ -67,3 +67,7 @@ Visual Polish: уменьшены скачки площади rest/walk и sit,
 согласованы крайние кадры переходов и привязка предметов,
 166/166 тестов. Изолированный tools/preview-polished.cmd.
 См. docs/reports/VISUAL_POLISH_REPORT.md. Живая приёмка открыта.
+Performance 1: экономная отрисовка предпросмотра,
+локальный benchmark-electron.cmd, CPU/RAM и пробный GPU Engine,
+170/170 тестов. См. docs/reports/PERFORMANCE_1_REPORT.md.
+Длительная работа, UIA, DPI, энергопотребление и Release открыты.

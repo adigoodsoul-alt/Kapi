@@ -94,6 +94,11 @@ Visual Polish: выравнивание размеров и крайних ка�
 привязка предметов к силуэту, увеличенный предпросмотр,
 166/166 тестов. Запуск tools/preview-polished.cmd.
 См. docs/reports/VISUAL_POLISH_REPORT.md.
+Performance 1: пропуск невидимых и неизменных карточек,
+измеренный CPU Electron с предпросмотром 12.60% -> 2.34%;
+60-секундный контроль overlay, первый счётчик GPU Engine,
+170/170 тестов. См. docs/reports/PERFORMANCE_1_REPORT.md.
+Длительная приёмка Performance и Release открыты.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.
