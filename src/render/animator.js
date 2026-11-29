@@ -9,6 +9,8 @@ export class Animator {
     this.random = random;
     this.set = null;
     this.state = null;      // what the behaviour asked for
+    this.hint = null;
+    this.playing = null;
     this.serial = -1;
     this.group = null;      // group the current animation was picked from
     this.anim = null;       // resolved animation, null when missing
@@ -21,14 +23,24 @@ export class Animator {
   // Hot reload: keep playing the same state with the new sprites.
   apply(set) {
     this.set = set;
-    if (this.state) this.enter(this.state);
+    if (this.state) {
+      this.playing = this.resolve(this.state, this.hint);
+      this.enter(this.playing);
+    }
   }
 
-  update(state, serial, dt) {
-    if (state !== this.state || serial !== this.serial) {
+  resolve(state, hint) {
+    return hint && this.set?.animations?.[hint] ? hint : state;
+  }
+
+  update(state, serial, dt, hint = null) {
+    const playing = this.resolve(state, hint);
+    this.hint = hint;
+    if (state !== this.state || serial !== this.serial || playing !== this.playing) {
       this.state = state;
       this.serial = serial;
-      this.enter(state);
+      this.playing = playing;
+      this.enter(playing);
     } else {
       this.advance(dt);
     }
@@ -63,30 +75,43 @@ export class Animator {
   }
 
   advance(dt) {
-    const a = this.anim;
-    if (!a) return;
+    if (!Number.isFinite(dt) || dt <= 0) return;
     this.t += dt;
-    const f = Math.floor(this.t * a.fps);
-    if (f < a.frames) { this.frame = f; return; }
-
-    if (a.loop) {
-      // A looping variant is re-picked at the end of each cycle: that is
-      // what keeps a long idle from looking like one short loop.
-      if (this.group) { this.anim = this.pick(this.group); this.t = 0; this.frame = 0; return; }
-      this.t %= a.frames / a.fps;
-      this.frame = Math.floor(this.t * a.fps);
-      return;
+    // Carry fractional time across animation boundaries. A cap protects
+    // against a pathological user manifest (tiny durations/cyclic next).
+    for (let transitions = 0; transitions < 64 && this.anim; transitions++) {
+      const a = this.anim, duration = a.frames / a.fps;
+      if (this.t < duration - 1e-10) {
+        this.frame = Math.min(a.frames - 1, Math.floor(this.t * a.fps + 1e-9));
+        return;
+      }
+      if (a.loop && !this.group) {
+        this.t %= duration;
+        if (this.t >= duration - 1e-10) this.t = 0;
+        this.frame = Math.min(a.frames - 1, Math.floor(this.t * a.fps + 1e-9));
+        return;
+      }
+      if (a.loop && this.group) {
+        this.t = Math.max(0, this.t - duration);
+        this.anim = this.pick(this.group);
+        this.frame = 0;
+      } else if (a.next) {
+        const remainder = Math.max(0, this.t - duration);
+        this.enter(a.next);
+        this.t = remainder;
+      } else {
+        this.t = duration;
+        this.frame = a.frames - 1;
+        return;
+      }
     }
-
-    if (a.next) {
-      const next = this.set?.animations?.[a.next];
-      this.group = null;
-      this.t = 0;
-      this.frame = 0;
-      if (!next) { this.anim = null; this.missing = a.next; return; }
-      if (next.variants) { this.group = next; this.anim = this.pick(next); } else this.anim = next;
-      return;
-    }
-    this.frame = a.frames - 1; // hold the last frame
+    this.t = 0;
+    this.frame = 0;
   }
+}
+
+// The preview is a demonstration, not the live simulation: replay a
+// one-shot after a short pause, even if it has no next animation.
+export function previewPeriod(anim) {
+  return anim && !anim.variants && !anim.loop ? anim.frames / anim.fps + 0.6 : Infinity;
 }

@@ -8,6 +8,7 @@ import { World } from '../world/world.js';
 import { Pet } from '../behavior/pet.js';
 import { FixedLoop } from '../loop.js';
 import { STILL_STATES } from '../behavior/states.js';
+import { expression } from '../behavior/expression.js';
 import { Animator } from '../render/animator.js';
 import { SpriteBank } from '../render/sprites.js';
 import { Renderer } from '../render/renderer.js';
@@ -168,7 +169,9 @@ function tick() {
   if (press && press.moved && sense.cursor) grab = { x: sense.cursor.x, y: sense.cursor.y };
 
   const alpha = loop.advance(elapsed);
-  const view = animator.update(pet.state, pet.stateSerial, elapsed);
+  const hint = expression(pet);
+  const view = animator.update(pet.state, pet.stateSerial, elapsed,
+    hint && bank.image(bank.set?.animations?.[hint]) ? hint : null);
   const x = pet.prevX + (pet.x - pet.prevX) * alpha;
   const y = pet.prevY + (pet.y - pet.prevY) * alpha;
 

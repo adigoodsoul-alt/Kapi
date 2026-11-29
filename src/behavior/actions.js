@@ -222,7 +222,7 @@ export function* poked(pet, wasAsleep) {
 export function* stroked(pet) {
   pet.needs.social = Math.max(0, pet.needs.social - 0.25);
   pet.intentPhase = 'enjoyContact';
-  // Existing calm sprite, not an invented animation or a reward loop.
+  // The expression layer may show affection while physics stays seated.
   yield* hold(pet, 'sit', pet.rng.range(2.5, 5), { look: false });
   pet.intentPhase = 'settle';
   yield* hold(pet, 'idle', pet.rng.range(1, 2), { faceCursor: true });

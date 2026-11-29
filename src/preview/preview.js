@@ -1,7 +1,7 @@
 // Preview window: every loaded animation playing in a loop, with its name,
 // frame count and fps, next to the list of manifest problems.
 
-import { Animator } from '../render/animator.js';
+import { Animator, previewPeriod } from '../render/animator.js';
 import { SpriteBank } from '../render/sprites.js';
 
 const bank = new SpriteBank();
@@ -73,7 +73,8 @@ function build() {
     const animator = new Animator();
     animator.apply(set);
     animator.update(name, 0, 0);
-    cards.push({ ctx: canvas.getContext('2d'), animator, name, scale, canvas });
+    cards.push({ ctx: canvas.getContext('2d'), animator, name, scale, canvas,
+      elapsed: 0, serial: 0, period: previewPeriod(a) });
   }
 
   showProblems();
@@ -96,7 +97,12 @@ function tick(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   for (const card of cards) {
-    const view = card.animator.update(card.name, 0, dt);
+    card.elapsed += dt;
+    if (card.elapsed >= card.period) {
+      card.elapsed = 0;
+      card.serial++;
+    }
+    const view = card.animator.update(card.name, card.serial, dt);
     const ctx = card.ctx;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, card.canvas.width, card.canvas.height);

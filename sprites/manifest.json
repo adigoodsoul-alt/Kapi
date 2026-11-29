@@ -25,6 +25,12 @@
     "land_splat":  { "frames": 2, "fps": 3, "loop": false, "next": "idle" },
     "dragged":     { "frames": 3, "fps": 5 },
 
-    "scared":      { "frames": 1, "fps": 4 }
+    "scared":      { "frames": 1, "fps": 4 },
+    "affection":  { "frames": 6, "fps": 5 },
+    "alert":      { "frames": 5, "fps": 5, "loop": false },
+    "drowsy":     { "frames": 4, "fps": 3 },
+    "scared_motion": { "frames": 4, "fps": 8, "loop": false },
+    "wake_motion":   { "frames": 4, "fps": 8, "loop": false },
+    "walk_motion":   { "frames": 6, "fps": 9 }
   }
 }
