@@ -1,0 +1,343 @@
+// What the pet can decide to do. Each action is a row in the table: when it
+// is possible (`can`), how much she wants it right now (`score`), how long to
+// wait before repeating it (`cooldown`), and a script (`run`, a generator
+// that advances one simulation step per `yield`).
+//
+// Interrupt scripts (fall, dragged, scared, poked, night sleep) are started
+// by the pet directly, bypassing the scoring.
+
+export const SPEED = { walk: 70, run: 290, climb: 110 };
+
+// A hop with nothing to land on: 0.55 s in the air, about 100 px up.
+const HOP_TIME = 0.55;
+const HOP_VY = -715;
+
+// --- script building blocks -------------------------------------------------
+
+// Stay in a state for a while, glancing around or at the cursor.
+export function* hold(pet, state, secs, { look = true, faceCursor = false } = {}) {
+  pet.setState(state);
+  for (let t = 0; t < secs; t += pet.dt) {
+    if (look) pet.attend(faceCursor);
+    yield;
+  }
+}
+
+// One step of walking along the current shelf. Returns true on arrival.
+export function stepToward(pet, tx, gait, drop = false) {
+  const s = pet.support;
+  const target = drop ? tx : Math.min(Math.max(tx, s.x1), s.x2);
+  const d = target - pet.x;
+  if (Math.abs(d) < 1) return true;
+  pet.facing = d > 0 ? 1 : -1;
+  pet.setState(gait);
+  pet.x += Math.sign(d) * Math.min(Math.abs(d), SPEED[gait] * pet.speedMul * pet.dt);
+  return false;
+}
+
+// Walk to x on the current shelf. With `drop` she walks off its end and falls.
+export function* walkTo(pet, tx, gait = 'walk', { drop = false } = {}) {
+  while (pet.mode === 'ground') {
+    if (stepToward(pet, tx, gait, drop)) return true;
+    yield;
+  }
+  return false;
+}
+
+// Walk under the target shelf, climb straight up, step onto it.
+export function* climb(pet, target) {
+  if (!(yield* walkTo(pet, target.climbX))) return false;
+  pet.mode = 'climb';
+  pet.setState('climb');
+  for (;;) {
+    const s = pet.ctx.world.findSupport(target.shelf.src, pet.x, 4);
+    if (!s) { pet.startFalling(); return false; }
+    pet.y -= SPEED.climb * pet.speedMul * pet.dt;
+    if (pet.y <= s.y) { pet.y = s.y; pet.standOn(s); return true; }
+    yield;
+  }
+}
+
+// Leave the ground with a given velocity and ride the arc out. `airborne`
+// tells the interrupt layer this flight is on purpose, so it is not taken
+// over as a fall.
+export function* leap(pet, vx, vy) {
+  pet.airborne = true;
+  pet.startFalling(vx, vy);
+  pet.setState('jump');
+  while (pet.mode === 'air') yield;
+  pet.airborne = false;
+  yield* hold(pet, 'land', pet.oneShot.land, { look: false });
+}
+
+// Crouch, then jump onto another shelf.
+export function* jumpTo(pet, target) {
+  pet.facing = target.x >= pet.x ? 1 : -1;
+  const v = pet.launchFor(target);
+  if (!v) return false;
+  yield* hold(pet, 'jump', 0.2, { look: false });
+  if (pet.mode !== 'ground') return false;
+  yield* leap(pet, v.vx, v.vy);
+  return true;
+}
+
+// Get in the way of whatever is being typed: climb onto the line of text and
+// amble along it after the caret. When Windows gives no caret (Chromium and
+// friends draw their own), she settles for the window being typed in and
+// hangs around under it.
+export function* pester(pet) {
+  const line = pet.ctx.world.shelves.find(s => s.kind === 'caret');
+  if (line && pet.support && pet.support.kind !== 'caret') {
+    const hop = pet.jumpTargets().find(t => t.shelf.kind === 'caret');
+    const up = hop ? null : pet.climbOptions().find(t => t.shelf.kind === 'caret');
+    if (hop) { if (!(yield* jumpTo(pet, hop))) return; }
+    else if (up) { if (!(yield* climb(pet, up))) return; }
+  }
+  for (let t = 0, gone = 0; t < 40 && gone < 3; t += pet.dt) {
+    if (pet.mode !== 'ground') return;
+    const spot = pet.ctx.typing;
+    gone = spot ? 0 : gone + pet.dt;
+    const x = !spot ? null : spot.kind === 'caret' ? spot.x : spot.area.x + spot.area.w / 2;
+    if (x === null || Math.abs(x - pet.x) < 45) {
+      pet.setState('idle');
+      pet.facing = Math.sign(x - pet.x) || pet.facing;
+    } else {
+      stepToward(pet, x - Math.sign(x - pet.x) * 30, 'walk');
+    }
+    yield;
+  }
+}
+
+function* sitWatching(pet, secs) {
+  pet.setState(pet.rng.chance(0.5) ? 'sit' : 'idle');
+  let away = 0;
+  for (let t = 0; t < secs && away < 2; t += pet.dt) {
+    const c = pet.ctx.cursor;
+    away = c && c.dist < 900 ? 0 : away + pet.dt;
+    pet.attend(true);
+    yield;
+  }
+}
+
+export function* nap(pet, secs, { untilUserBack = false, alreadyAsleep = false } = {}) {
+  if (!alreadyAsleep) yield* hold(pet, 'sit', pet.rng.range(1.5, 3));
+  pet.asleep = true;
+  pet.setState('sleep');
+  for (let t = 0; ; t += pet.dt) {
+    if (untilUserBack ? t > 5 && pet.ctx.idleSec < 3 : t >= secs) break;
+    if (!untilUserBack && t > 20 && pet.needs.energy >= 1 && !pet.ctx.night) break;
+    yield;
+  }
+  pet.asleep = false;
+  pet.wokeAt = pet.time;
+  yield* hold(pet, 'wake', pet.oneShot.wake, { look: false });
+  yield* hold(pet, 'groom', pet.rng.range(2.5, 4), { look: false });
+}
+
+// --- interrupts ---------------------------------------------------------------
+
+export function* fall(pet) {
+  pet.setState('fall');
+  while (pet.mode === 'air') yield;
+  const height = pet.lastFall;
+  yield* hold(pet, 'land', pet.oneShot.land, { look: false });
+  if (height > 350 && pet.rng.chance(0.5)) yield* hold(pet, 'sit', pet.rng.range(1, 2.5));
+}
+
+export function* dragged(pet) {
+  pet.mode = 'held';
+  pet.setState('dragged');
+  const g0 = pet.ctx.grab;
+  const dx = pet.x - g0.x, dy = pet.y - g0.y;
+  let last = g0, vx = 0, vy = 0;
+  while (pet.ctx.grab) {
+    const g = pet.ctx.grab;
+    // smoothed hand velocity, for the throw on release
+    vx += ((g.x - last.x) / pet.dt - vx) * 0.3;
+    vy += ((g.y - last.y) / pet.dt - vy) * 0.3;
+    last = g;
+    const p = pet.ctx.world.clamp(g.x + dx, g.y + dy);
+    pet.x = p.x; pet.y = p.y;
+    yield;
+  }
+  pet.startFalling(vx, vy);
+}
+
+export function* scared(pet, from, wasAsleep) {
+  pet.facing = from.x >= pet.x ? 1 : -1;
+  if (wasAsleep) yield* hold(pet, 'wake', Math.min(0.4, pet.oneShot.wake), { look: false });
+  yield* hold(pet, 'scared', 0.5, { look: false });
+  const away = -pet.facing;
+  yield* walkTo(pet, pet.x + away * pet.rng.range(250, 600), 'run');
+  pet.facing = -away; // look back at what scared her
+  yield* hold(pet, 'sit', pet.rng.range(1.5, 4), { faceCursor: true });
+}
+
+export function* poked(pet, wasAsleep) {
+  if (wasAsleep) {
+    yield* hold(pet, 'wake', pet.oneShot.wake, { look: false });
+    yield* hold(pet, 'groom', pet.rng.range(2, 4), { look: false });
+    return;
+  }
+  pet.needs.social = Math.max(0, pet.needs.social - 0.3);
+  pet.needs.boredom = Math.max(0, pet.needs.boredom - 0.15);
+  yield* hold(pet, 'play', pet.rng.range(1.5, 3), { faceCursor: true });
+  yield* sitWatching(pet, pet.rng.range(2, 5));
+}
+
+// --- the table ------------------------------------------------------------------
+
+const width = s => (s ? s.x2 - s.x1 : 0);
+
+export const ACTIONS = [
+  {
+    name: 'idle', cooldown: 0, interruptible: true,
+    score: p => 0.22 + 0.2 * p.persona.laziness,
+    *run(p) { yield* hold(p, 'idle', p.rng.range(2, 7)); },
+  },
+  {
+    name: 'wander', cooldown: 3, interruptible: true,
+    can: p => width(p.support) > 150,
+    score: (p, c) => 0.3 + 0.35 * p.needs.boredom + 0.2 * p.needs.energy * c.alert - 0.15 * p.persona.laziness,
+    *run(p) {
+      const s = p.support, dist = p.rng.range(120, 600);
+      let dir = p.rng.chance(0.5) ? 1 : -1;
+      if (p.x + dir * dist > s.x2 || p.x + dir * dist < s.x1) dir = -dir;
+      yield* walkTo(p, p.x + dir * dist);
+      yield* hold(p, 'idle', p.rng.range(0.5, 2));
+    },
+  },
+  {
+    name: 'sit', cooldown: 8, interruptible: true,
+    score: (p, c) => 0.12 + 0.25 * (1 - p.needs.energy) + 0.3 * p.persona.laziness + 0.15 * (1 - c.alert),
+    *run(p) { yield* hold(p, 'sit', p.rng.range(4, 14)); },
+  },
+  {
+    name: 'nap', cooldown: 60,
+    can: (p, c) => p.needs.energy < 0.55 || c.alert < 0.5,
+    score: (p, c) => 0.9 * (1 - p.needs.energy) + 0.7 * (1 - c.alert) - 0.3 + 0.1 * p.persona.laziness,
+    *run(p, c) {
+      const secs = c.night
+        ? p.rng.range(300, 900)
+        : p.rng.range(30, 90) * (0.6 + p.persona.laziness) * (1.5 - c.alert);
+      yield* nap(p, secs);
+    },
+  },
+  {
+    name: 'zoomies', cooldown: 40,
+    can: p => p.needs.energy > 0.45 && width(p.support) > 400,
+    score: (p, c) => 0.5 * p.needs.energy * c.alert + 0.35 * p.needs.boredom
+      + 0.25 * p.persona.playfulness - 0.35 * p.persona.laziness,
+    *run(p) {
+      const s = p.support;
+      const toLeft = p.x - s.x1 > s.x2 - p.x;
+      const far = toLeft ? s.x1 + p.rng.range(0, 120) : s.x2 - p.rng.range(0, 120);
+      yield* walkTo(p, far, 'run');
+      if (p.rng.chance(0.5)) {
+        yield* hold(p, 'idle', p.rng.range(0.3, 0.8));
+        yield* walkTo(p, p.x + (toLeft ? 1 : -1) * p.rng.range(200, 500), 'run');
+      }
+      yield* hold(p, 'idle', p.rng.range(1, 2.5));
+    },
+  },
+  {
+    name: 'explore', cooldown: 15,
+    can: p => p.climbOptions().length > 0,
+    score: p => 0.1 + 0.7 * p.needs.curiosity + 0.2 * p.needs.boredom + 0.25 * p.persona.curiosity
+      - (p.needs.energy < 0.25 ? 0.3 : 0),
+    *run(p) {
+      const target = p.pickClimb();
+      if (!target || !(yield* climb(p, target))) return;
+      yield* walkTo(p, (p.support.x1 + p.support.x2) / 2 + p.rng.range(-60, 60));
+      yield* hold(p, p.rng.chance(0.5) ? 'sit' : 'idle', p.rng.range(2, 6));
+    },
+  },
+  {
+    name: 'jump', cooldown: 18,
+    can: p => p.jumpTargets().length > 0 || width(p.support) > 260,
+    score: (p, c) => 0.15 + 0.45 * p.needs.curiosity + 0.3 * p.needs.boredom
+      + 0.3 * p.persona.playfulness + 0.2 * p.needs.energy * c.alert,
+    *run(p) {
+      const target = p.pickJump();
+      if (target) {
+        if (!(yield* jumpTo(p, target))) return;
+      } else {
+        // Nothing to jump onto: hop along the shelf for the fun of it.
+        const s = p.support, reach = p.rng.range(120, 260);
+        const dir = p.x + reach < s.x2 ? 1 : p.x - reach > s.x1 ? -1 : 0;
+        if (!dir) return;
+        p.facing = dir;
+        yield* hold(p, 'jump', 0.2, { look: false });
+        yield* leap(p, (dir * reach) / HOP_TIME, HOP_VY);
+      }
+      yield* hold(p, p.rng.chance(0.5) ? 'idle' : 'sit', p.rng.range(1, 4));
+    },
+  },
+  {
+    name: 'descend', cooldown: 8,
+    can: p => !!p.support && p.support.kind !== 'floor' && p.dropOptions().length > 0,
+    // The floor is home: the longer she stays up, the more she wants down.
+    score: p => 0.25 + Math.min((p.time - p.shelfSince) / 45, 0.9) + 0.25 * p.needs.boredom,
+    *run(p) {
+      // Step off the edge with a hop rather than walking into thin air.
+      const edge = p.rng.pick(p.dropOptions());
+      const dir = edge >= p.x ? 1 : -1;
+      yield* walkTo(p, edge - dir * 12);
+      if (p.mode !== 'ground') return;
+      p.facing = dir;
+      yield* hold(p, 'jump', 0.15, { look: false });
+      yield* leap(p, dir * p.rng.range(90, 220), -p.rng.range(150, 300));
+    },
+  },
+  {
+    name: 'groom', cooldown: 35, interruptible: true,
+    score: p => 0.15 + 0.1 * p.needs.boredom,
+    // At 4 fps a wash cycle takes a second and a quarter: two or three of
+    // them is plenty, longer starts to look like a stuck loop.
+    *run(p) { yield* hold(p, 'groom', p.rng.range(2.5, 4.5), { look: false }); },
+  },
+  {
+    name: 'eat', cooldown: 50, interruptible: true,
+    score: (p, c) => 0.14 + 0.25 * (1 - p.needs.energy) * c.alert + 0.1 * p.needs.boredom,
+    *run(p) { yield* hold(p, 'eat', p.rng.range(4, 10), { look: false }); },
+  },
+  {
+    name: 'play', cooldown: 25,
+    can: p => p.needs.energy > 0.3,
+    score: (p, c) => 0.45 * p.needs.boredom + 0.25 * p.needs.energy + 0.3 * p.persona.playfulness - 0.2
+      + (c.cursor && c.cursor.dist < 400 ? 0.1 + 0.2 * p.needs.social : 0),
+    *run(p) { yield* hold(p, 'play', p.rng.range(3, 7)); },
+  },
+  {
+    // Once she decides to get in the way she sticks with it: swapping this
+    // out halfway is what made her look reluctant.
+    name: 'pester', cooldown: 12,
+    can: (p, c) => !!c.typing && c.idleSec < 10,
+    score: (p, c) => 0.55 + 0.4 * p.needs.social + 0.3 * p.needs.boredom
+      + 0.25 * p.persona.playfulness - 0.2 * p.persona.shyness
+      + (c.typing.kind === 'caret' ? 0.45 : c.typing.kind === 'field' ? 0.35 : 0.1),
+    *run(p) { yield* pester(p); },
+  },
+  {
+    name: 'watchCursor', cooldown: 6, interruptible: true,
+    can: (p, c) => c.cursor && c.cursor.dist < 700 && p.cursorInterest > 0.8,
+    score: p => 0.25 + 0.35 * p.needs.curiosity + 0.35 * p.needs.social + 0.1 * Math.min(p.cursorInterest, 3),
+    *run(p) { yield* sitWatching(p, p.rng.range(4, 12)); },
+  },
+  {
+    name: 'approachCursor', cooldown: 12, interruptible: true,
+    can: (p, c) => c.cursor && c.cursor.dist > 250 && c.cursor.dist < 1400 && p.cursorInterest > 1
+      && Math.abs(c.cursor.y - p.y) < 500 && width(p.support) > 150,
+    score: p => 0.2 + 0.5 * p.needs.social + 0.35 * p.needs.curiosity
+      + 0.08 * Math.min(p.cursorInterest, 4) - 0.2 * p.persona.shyness,
+    *run(p) {
+      for (let t = 0; t < 12 && p.mode === 'ground'; t += p.dt) {
+        const cur = p.ctx.cursor;
+        if (!cur || Math.abs(cur.x - p.x) < 120) break;
+        if (stepToward(p, cur.x - Math.sign(cur.x - p.x) * 110, 'walk')) break;
+        yield;
+      }
+      yield* sitWatching(p, p.rng.range(3, 8));
+    },
+  },
+];

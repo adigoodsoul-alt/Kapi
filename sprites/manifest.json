@@ -1,0 +1,30 @@
+{
+  "scale": 2,
+  "defaults": { "fps": 10, "loop": true },
+  "animations": {
+    "idle":        { "variants": { "idle_calm": 6, "idle_blink": 2, "idle_settle": 1, "idle_zen": 1 } },
+    "idle_calm":   { "frames": 4, "fps": 3 },
+    "idle_blink":  { "frames": 3, "fps": 8, "loop": false, "next": "idle" },
+    "idle_settle": { "frames": 4, "fps": 3, "loop": false, "next": "idle" },
+    "idle_zen":    { "frames": 4, "fps": 3 },
+
+    "walk":        { "frames": 5, "fps": 9 },
+    "run":         { "frames": 6, "fps": 14 },
+    "sit":         { "frames": 4, "fps": 7, "loop": false },
+    "sleep":       { "frames": 4, "fps": 3 },
+    "wake":        { "frames": 1, "fps": 2, "loop": false, "next": "idle" },
+    "eat":         { "frames": 4, "fps": 6 },
+    "groom":       { "frames": 5, "fps": 4 },
+    "play":        { "frames": 6, "fps": 9 },
+
+    "jump":        { "frames": 3, "fps": 12, "loop": false },
+    "climb":       { "frames": 2, "fps": 6 },
+    "fall":        { "frames": 1, "fps": 4 },
+    "land":        { "variants": { "land_soft": 3, "land_splat": 1 } },
+    "land_soft":   { "frames": 2, "fps": 5, "loop": false, "next": "idle" },
+    "land_splat":  { "frames": 2, "fps": 3, "loop": false, "next": "idle" },
+    "dragged":     { "frames": 3, "fps": 5 },
+
+    "scared":      { "frames": 1, "fps": 4 }
+  }
+}

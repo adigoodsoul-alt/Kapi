@@ -1,0 +1,199 @@
+// The overlay: where the four layers meet.
+//
+// sensors (from the main process) -> world -> behaviour -> renderer.
+// This file wires them together and owns the clock; it contains no rules of
+// its own beyond how often to redraw.
+
+import { World } from '../world/world.js';
+import { Pet } from '../behavior/pet.js';
+import { FixedLoop } from '../loop.js';
+import { STILL_STATES } from '../behavior/states.js';
+import { Animator } from '../render/animator.js';
+import { SpriteBank } from '../render/sprites.js';
+import { Renderer } from '../render/renderer.js';
+
+const api = window.kapi;
+const renderer = new Renderer(document.getElementById('scene'));
+const bank = new SpriteBank();
+const animator = new Animator();
+
+let world = null, pet = null, loop = null;
+let scale = 3, debug = false;
+let layout = { monitors: [], overlay: { x: 0, y: 0, w: 0, h: 0 } };
+let sense = { cursor: null, idleSec: 0, hour: new Date().getHours(), click: null };
+let windows = [], icons = [], typing = null;
+let press = null, grab = null, poke = false, click = null, hovered = false;
+let hitBox = null, lastKey = '', lastT = 0, lastRate = null;
+
+const dpr = () => window.devicePixelRatio || 1;
+const toWorld = e => ({ x: layout.overlay.x + e.clientX * dpr(), y: layout.overlay.y + e.clientY * dpr() });
+
+function applyLayout(next) {
+  layout = next;
+  renderer.origin = { x: layout.overlay.x, y: layout.overlay.y };
+  renderer.resize(Math.round(innerWidth * dpr()), Math.round(innerHeight * dpr()));
+  const c = renderer.canvas;
+  c.style.width = `${innerWidth}px`;
+  c.style.height = `${innerHeight}px`;
+  rebuildWorld();
+}
+
+function rebuildWorld() {
+  world.update({
+    monitors: layout.monitors, overlay: layout.overlay, windows, icons,
+    caret: typing && (typing.kind === 'caret' || typing.kind === 'field') ? typing : null,
+  });
+}
+
+// Frame size of the sprites decides how big the body is in the simulation.
+function applySprites({ set, baseUrl, version }) {
+  return bank.apply(set, baseUrl, version).then(() => {
+    animator.apply(set);
+    scale = set.scale * Math.max(1, Math.round(dpr()));
+    const size = bank.bodySize(scale);
+    world.body.w = pet.body.w = size.w;
+    world.body.h = pet.body.h = size.h;
+    // How long a one-shot state should last: taken from the animation, so a
+    // longer drawing stretches the state by itself. A group lasts as long as
+    // its slowest variant, so no variant gets cut off.
+    const secs = name => {
+      const a = set.animations[name];
+      if (!a) return null;
+      if (a.variants) {
+        const lengths = a.variants.map(v => secs(v.name)).filter(Boolean);
+        return lengths.length ? Math.max(...lengths) : null;
+      }
+      return a.loop ? null : a.frames / a.fps;
+    };
+    pet.oneShot.wake = secs('wake') ?? 0.8;
+    pet.oneShot.land = secs('land') ?? 0.35;
+    rebuildWorld();
+    lastKey = '';
+  });
+}
+
+api.onInit(init => {
+  world = new World({ w: 180, h: 100 });
+  pet = new Pet({ personality: init.personality, body: { w: 180, h: 100 } });
+  debug = init.debug;
+  applyLayout({ monitors: init.monitors, overlay: init.overlay });
+  applySprites(init.sprites).then(() => {
+    pet.spawn(world);
+    loop = new FixedLoop(step);
+    lastT = performance.now();
+    requestAnimationFrame(frame);
+  });
+});
+
+api.onSprites(s => { if (pet) applySprites(s); });
+api.onLayout(l => { if (pet) applyLayout(l); });
+api.onDebug(on => { debug = on; renderer.clearAll(); lastKey = ''; });
+
+api.onSense(s => {
+  if (s.cursor) sense.cursor = s.cursor;
+  if (s.idleSec !== undefined) sense.idleSec = s.idleSec;
+  if (s.hour !== undefined) sense.hour = s.hour;
+  if (s.click) click = s.click;
+  if (s.windows) { windows = s.windows; if (s.monitors) layout.monitors = s.monitors; if (world) rebuildWorld(); }
+  if (s.icons) { icons = s.icons; if (world) rebuildWorld(); }
+  if ('typing' in s) { typing = s.typing; if (world) rebuildWorld(); }
+  if ('hover' in s) hovered = s.hover; // the cursor is resting on her
+});
+
+function step(dt) {
+  pet.step(dt, {
+    world, hour: sense.hour, idleSec: sense.idleSec, cursor: sense.cursor,
+    grab, poke, click, typing, hovered,
+  });
+  poke = false;
+  click = null;
+}
+
+// A bug in the simulation must not leave her frozen on screen forever: report
+// it, put her back on her feet and keep the loop running.
+let failures = 0;
+function reportFailure(where, err) {
+  failures++;
+  if (failures <= 5 || failures % 100 === 0) {
+    api.log(`сбой в ${where} (${failures}-й): ${err && err.stack ? err.stack.split('\n').slice(0, 3).join(' | ') : err}`);
+  }
+  if (!pet) return;
+  pet.script = null;
+  pet.airborne = false;
+  if (pet.mode !== 'ground') pet.startFalling();
+}
+
+addEventListener('error', e => reportFailure('окне', e.error || e.message));
+addEventListener('unhandledrejection', e => reportFailure('промисе', e.reason));
+
+function frame() {
+  try {
+    tick();
+  } catch (e) {
+    reportFailure('шаге симуляции', e);
+  }
+  schedule();
+}
+
+function tick() {
+  const now = performance.now();
+  const elapsed = (now - lastT) / 1000;
+  lastT = now;
+
+  // Holding still for a moment counts as grabbing her, not poking.
+  if (press && !press.moved && now - press.at > 250) press.moved = true;
+  if (press && press.moved && sense.cursor) grab = { x: sense.cursor.x, y: sense.cursor.y };
+
+  const alpha = loop.advance(elapsed);
+  const view = animator.update(pet.state, pet.stateSerial, elapsed);
+  const x = pet.prevX + (pet.x - pet.prevX) * alpha;
+  const y = pet.prevY + (pet.y - pet.prevY) * alpha;
+
+  const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${pet.facing}:${debug}`;
+  if (key !== lastKey) {
+    lastKey = key;
+    if (debug) { renderer.clearAll(); renderer.drawWorld(world); } else renderer.clear();
+    const box = renderer.drawPet(view, x, y, pet.facing, scale, bank);
+    // The main process only needs the box to know when the cursor is on her.
+    if (!hitBox || Math.abs(box.x - hitBox.x) > 3 || Math.abs(box.y - hitBox.y) > 3
+      || box.w !== hitBox.w || box.h !== hitBox.h) {
+      hitBox = box;
+      api.hit(box);
+    }
+  }
+
+  document.body.classList.toggle('holding', !!(press && press.moved));
+}
+
+// Redraw rate is capped independently of the monitor: the simulation runs at
+// a fixed 60 Hz either way, and a sleeping pet does not need 144 frames.
+function schedule() {
+  const still = STILL_STATES.has(pet.state) && !grab;
+  const fps = pet.asleep ? 8 : still ? 20 : 40;
+  const rate = pet.asleep ? 'sleep' : 'active';
+  if (rate !== lastRate) { lastRate = rate; api.rate(rate); }
+  setTimeout(frame, 1000 / fps);
+}
+
+addEventListener('resize', () => { if (pet) applyLayout(layout); });
+
+addEventListener('mousedown', e => {
+  if (e.button !== 0 || !pet) return;
+  const p = toWorld(e);
+  press = { ...p, at: performance.now(), moved: false };
+  api.capture(true);
+});
+
+addEventListener('mousemove', e => {
+  if (!press) return;
+  const p = toWorld(e);
+  if (Math.hypot(p.x - press.x, p.y - press.y) > 5) press.moved = true;
+});
+
+addEventListener('mouseup', e => {
+  if (e.button !== 0 || !press) return;
+  if (!press.moved) poke = true;   // a pat, not a drag
+  press = null;
+  grab = null;
+  api.capture(false);
+});

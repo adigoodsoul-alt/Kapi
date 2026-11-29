@@ -1,0 +1,62 @@
+// The application itself starts, survives a few seconds and shuts down
+// cleanly - with no sprites at all, and with a manifest full of mistakes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PNG } from 'pngjs';
+
+const electron = createRequire(import.meta.url)('electron');
+const root = path.resolve('.');
+// Our own failures, as opposed to Chromium's usual chatter about GPU caches.
+const CRASH = /Uncaught|TypeError|ReferenceError|SyntaxError|Unhandled|not a function|cannot read/i;
+
+function runApp(spritesDir, seconds = 4) {
+  return new Promise((resolve, reject) => {
+    const env = { ...process.env, KAPI_SPRITES: spritesDir, KAPI_SELFTEST: String(seconds) };
+    // Some terminals export this; it would run Electron as plain Node.
+    delete env.ELECTRON_RUN_AS_NODE;
+    // Own profile: do not touch the real personality, and do not fight a
+    // running copy of the pet over the browser cache directory.
+    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kapi-profile-'));
+    const child = spawn(electron, ['.', `--user-data-dir=${profile}`], { cwd: root, env, windowsHide: true });
+    let out = '', err = '';
+    child.stdout.on('data', d => { out += d; });
+    child.stderr.on('data', d => { err += d; });
+    const timer = setTimeout(() => { child.kill(); reject(new Error(`app did not exit\n${out}\n${err}`)); }, (seconds + 40) * 1000);
+    child.on('error', reject);
+    child.on('exit', code => { clearTimeout(timer); resolve({ code, out, err }); });
+  });
+}
+
+test('starts with an empty sprite folder', { timeout: 90_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kapi-empty-'));
+  const { code, out, err } = await runApp(dir);
+  assert.match(out, /selftest ok/, `app did not reach the end\n${out}\n${err}`);
+  assert.equal(code, 0);
+  assert.match(out, /нет файла/, 'the missing manifest was not reported');
+  assert.doesNotMatch(err, CRASH, err);
+});
+
+test('starts with a manifest full of mistakes', { timeout: 90_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kapi-broken-'));
+  fs.writeFileSync(path.join(dir, 'walk.png'), PNG.sync.write(new PNG({ width: 50, height: 16 })));
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({
+    scale: -2,
+    animations: {
+      walk: { frames: 7 },                   // 50 is not divisible by 7
+      run: { frames: 4 },                    // no run.png
+      idle: { variants: ['nope'] },          // unknown variant
+      sit: { frames: 2, loop: false, next: 'nowhere' },
+      eat: { frmaes: 3 },                    // typo
+    },
+  }));
+  const { code, out, err } = await runApp(dir);
+  assert.match(out, /selftest ok/, `app did not reach the end\n${out}\n${err}`);
+  assert.equal(code, 0);
+  assert.match(out, /ОШИБКА/);
+  assert.doesNotMatch(err, CRASH, err);
+});

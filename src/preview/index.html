@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Kapi — анимации</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14171c; color: #e6e9ef; font: 13px/1.5 system-ui, sans-serif; display: flex; height: 100vh; }
+  main { flex: 1; overflow: auto; padding: 16px; }
+  aside { width: 340px; border-left: 1px solid #262c36; overflow: auto; padding: 16px; background: #11141a; }
+  h1 { font-size: 14px; margin: 0 0 12px; font-weight: 600; letter-spacing: .02em; }
+  h1 span { color: #7c8798; font-weight: 400; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .card { background: #1a1f27; border: 1px solid #262c36; border-radius: 8px; padding: 10px; }
+  .card.group { border-color: #3b5b8c; }
+  .stage { display: flex; align-items: flex-end; justify-content: center; min-height: 120px;
+           background: repeating-conic-gradient(#20252e 0% 25%, #1a1f27 0% 50%) 0 0 / 16px 16px; border-radius: 5px; margin-bottom: 8px; }
+  canvas { image-rendering: pixelated; }
+  .name { font-weight: 600; }
+  .meta { color: #8b95a6; font-size: 12px; }
+  .tag { display: inline-block; background: #262c36; border-radius: 4px; padding: 0 5px; margin-right: 4px; color: #a9b4c4; }
+  .problem { border-left: 3px solid; padding: 6px 8px; margin-bottom: 6px; background: #171b22; border-radius: 0 5px 5px 0; }
+  .problem.error { border-color: #ff5a5f; }
+  .problem.warn { border-color: #ffb020; }
+  .problem b { display: block; color: #cfd6e2; }
+  .ok { color: #35e08a; }
+  .empty { color: #7c8798; padding: 24px; text-align: center; }
+</style>
+<main>
+  <h1>Анимации <span id="count"></span></h1>
+  <div class="grid" id="grid"></div>
+</main>
+<aside>
+  <h1>Проверка манифеста</h1>
+  <div id="problems"></div>
+</aside>
+<script type="module" src="./preview.js"></script>
