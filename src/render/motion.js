@@ -13,6 +13,14 @@ export function motionHint(pet, set) {
   return null;
 }
 
+// Do not override a physical/semantic cue; called only as its fallback.
+export function moodHint(pet,set){
+  if(pet.mode!=='ground'||pet.state!=='idle'||pet.asleep||pet.stateTime<1||
+      pet.dailyCue||pet.rare?.cue)return null;
+  const mood=pet.brain?.mood;
+  const name=mood==='cheerful'?'mood_cheerful':mood==='cautious'?'mood_cautious':null;
+  return name&&set?.animations?.[name]?name:null;
+}
 // Sample each fixed simulation step, not each render frame. Moving shelves
 // carry the pet but should not advance a gait. Count the commanded movement
 // relative to the shelf's origin. Ignore discontinuities and state changes.

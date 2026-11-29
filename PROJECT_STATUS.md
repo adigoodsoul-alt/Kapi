@@ -74,6 +74,9 @@ Adaptive Intelligence: сессионное обучение 10 допустим
 адаптация длительности общения и калибровка осторожности;
 96 модельных часов, 144/144 тестов.
 См. docs/reports/ADAPTIVE_INTELLIGENCE_REPORT.md.
+Animation 3.0: 15 листов, 65 кадров, артикуляция лап, пробуждение
+и эмоциональные позы; 148/148 тестов. Обе версии предпросмотра
+доступны, ручная приёмка открыта. См. docs/reports/ANIMATION_3_REPORT.md.
 Performance и Release не начаты.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,

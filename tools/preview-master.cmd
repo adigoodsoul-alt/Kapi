@@ -7,10 +7,14 @@ set "RUN=%CD%\dist\master-preview-%RANDOM%-%RANDOM%"
 if exist "%RUN%" exit /b 2
 mkdir "%RUN%" || exit /b 2
 set "ELECTRON_RUN_AS_NODE=1"
-start "" /b /wait "%ELECTRON%" tools/master-art.js --preview "%RUN%\sprites"
+set "MOTION_FLAG="
+if /i "%~1"=="--motion2" set "MOTION_FLAG=--motion2"
+if /i "%~2"=="--motion2" set "MOTION_FLAG=--motion2"
+start "" /b /wait "%ELECTRON%" tools/master-art.js --preview "%RUN%\sprites" %MOTION_FLAG%
 if errorlevel 1 exit /b 3
 echo Preview: "%RUN%"
 if /i "%~1"=="--build-only" exit /b 0
+if /i "%~2"=="--build-only" exit /b 0
 set "ELECTRON_RUN_AS_NODE="
 set "KAPI_SPRITES=%RUN%\sprites"
 set "KAPI_PREVIEW=1"
