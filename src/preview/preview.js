@@ -125,7 +125,7 @@ function tick(now) {
     const view = card.animator.update(card.name, card.serial, dt);
     if(!card.visible)continue;
     const frameBox=bank.box(view.anim,view.frame);
-    const prop=previewProp(view,card.elapsed,frameBox);
+    const prop=previewProp(view,card.elapsed,frameBox,set.visualFinal2);
     const effects=previewEmotions(view,frameBox,card.elapsed,set.emotionEffects);
     if(!card.paint.needsPaint(true,view,prop,effects))continue;
     const ctx = card.ctx;

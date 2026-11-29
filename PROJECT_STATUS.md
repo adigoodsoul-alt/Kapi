@@ -124,6 +124,12 @@ Visual Final 1: 24 импортированные позы, 4 трека (поч
 49 основных / 11 резервных записей, 189/189 тестов. Изолированный запуск
 tools/preview-final1.cmd. RC2 и профиль не изменены.
 См. docs/reports/VISUAL_FINAL1_REPORT.md.
+Visual Final 2: 36 исходных поз, шесть самостоятельных треков
+купание/мандарин/бабочка/принюхивание/сонливость/довольство.
+Вода движется отдельно, сохранена независимая бабочка.
+194/194 тестов, включая запуск Electron.
+Изолированный tools/preview-final2.cmd, RC2 без изменений.
+См. docs/reports/VISUAL_FINAL2_REPORT.md.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

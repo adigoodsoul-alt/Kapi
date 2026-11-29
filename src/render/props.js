@@ -23,8 +23,17 @@ const tub=Array.from({length:14},(_,y)=>{
     return x%7===0?'d':y===4?'h':'t';
   }).join('');
 });
+// Four phases of small ripples at the waterline. The tub's outline and
+// wooden front remain fixed, and the water cannot change the body hitbox.
+const ripples=Array.from({length:4},(_,phase)=>tub.map((row,y)=>{
+  if(y!==1&&y!==2)return row;
+  return [...row].map((c,x)=>c==='a'||c==='w'?((x+phase*2+y*3)%11<3?'w':'a'):c).join('');
+}));
 export function livingHint(pet,hint,bank){
+  const watching=bank.set?.visualFinal2&&hint==='alert'&&pet.mode==='ground'&&pet.state==='idle'&&
+    pet.encounters?.object&&['spotButterfly','watchButterfly'].includes(pet.intentPhase);
   const living=pet.state==='eat'?'living_chew':
+    watching?'living_butterfly':
     {rare_mandarin:'living_mandarin',rare_butterfly:'living_butterfly',rare_bath:'living_bath'}[hint];
   return living&&bank.image(bank.set?.animations?.[living])?living:hint;
 }
@@ -38,7 +47,7 @@ export function encounterProp(pet,quiet=false){
   }
   return null;
 }
-export function propHint(pet,view,quiet=false,box=null){
+export function propHint(pet,view,quiet=false,box=null,final2=false){
   if(quiet||pet.mode!=='ground')return null;
   const name=view.anim?.name;
   if(name==='living_chew'&&pet.state==='eat'){
@@ -56,22 +65,30 @@ export function propHint(pet,view,quiet=false,box=null){
     return {rows:mandarin,x,y,key:'orange:'+x+':'+y};
   }
   if(name==='living_butterfly'&&active.name==='butterfly'){
-    const x=26+Math.round(7*Math.sin(age*2)),y=-36+Math.round(5*Math.sin(age*3));
+    // Keep an independently moving butterfly outside the muzzle, not
+    // directly over the eyes when the pet raises its head.
+    const x=final2&&box?.muzzleX!==undefined?
+      Math.max(23,Math.round(box.muzzleX-view.anim.frameW/2+6))+Math.round(3*Math.sin(age*2)):
+      26+Math.round(7*Math.sin(age*2));
+    const y=final2&&box?.head?box.head.y-view.anim.frameH-8+Math.round(3*Math.sin(age*3)):
+      -36+Math.round(5*Math.sin(age*3));
     const f=Math.floor(age*8)%2;
     return {rows:butterfly[f],x,y,key:'fly:'+x+':'+y+':'+f};
   }
-  if(name==='living_bath'&&active.name==='bath')
-    return {rows:tub,x:-25,y:-14,key:'bath'};
+  if(name==='living_bath'&&active.name==='bath'){
+    const phase=Math.floor(age*4)%4;
+    return {rows:final2?ripples[phase]:tub,x:-25,y:-14,key:final2?'bath:'+phase:'bath'};
+  }
   return null;
 }
-export function previewProp(view,time,box=null){
+export function previewProp(view,time,box=null,final2=false){
   const name=view.anim?.name;
   const rare={living_mandarin:'mandarin',living_bath:'bath',living_butterfly:'butterfly'}[name];
   if(!rare&&name!=='living_chew')return null;
   const age=time%6;
   return propHint({mode:'ground',state:'eat',time:age,
     dailyCue:age>=4?'mealLast':age>=2?'mealSmall':null,
-    rare:{active:rare?{name:rare,started:0}:null}},view,false,box);
+    rare:{active:rare?{name:rare,started:0}:null}},view,false,box,final2);
 }
 export function drawProp(ctx,prop,sx,sy,facing,scale,origin={x:0,y:0}){
   if(!prop)return null;
