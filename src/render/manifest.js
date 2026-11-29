@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ANIM_KEYS = new Set(['frames', 'fps', 'loop', 'next', 'file', 'variants']);
-const TOP_KEYS = new Set(['scale', 'defaults', 'animations']);
+const TOP_KEYS = new Set(['scale', 'defaults', 'animations', 'transitions']);
 const DEFAULT_KEYS = new Set(['fps', 'loop']);
 
 // Width and height from the PNG header, or null if it is not a PNG.
@@ -159,6 +159,25 @@ export function loadSprites(dir, states = []) {
 
   for (const s of states) {
     if (!result.animations[s] && !(s in anims)) warn(s, 'нет анимации для этого состояния — будет заглушка');
+  }
+
+  // Optional visual-only transitions. Never allow a user manifest to
+  // delay movement, falling, grabbing or another physical interruption.
+  if (json.transitions !== undefined) {
+    const allowed = new Set(['idle:sit','sit:idle','idle:sleep','sit:sleep','sleep:wake']);
+    result.transitions = {};
+    if (!json.transitions || typeof json.transitions !== 'object' || Array.isArray(json.transitions)) {
+      err(null, 'transitions должен быть объектом');
+    } else for (const [key, name] of Object.entries(json.transitions)) {
+      const a = typeof name === 'string' ? result.animations[name] : null;
+      const target = key.split(':')[1];
+      if (!allowed.has(key) || !a || a.variants || a.loop || a.frames/a.fps > 1 ||
+          (target === 'wake' ? !!a.next : a.next !== target)) {
+        warn(null, 'переход пропущен: ' + key);
+        continue;
+      }
+      result.transitions[key] = name;
+    }
   }
 
   let files = [];

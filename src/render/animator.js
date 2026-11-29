@@ -18,11 +18,15 @@ export class Animator {
     this.t = 0;
     this.frame = 0;
     this.last = null;       // last variant played, to vary repeats
+    this.available = () => true;
+    this.transitioning = false;
   }
 
   // Hot reload: keep playing the same state with the new sprites.
-  apply(set) {
+  apply(set, available = () => true) {
     this.set = set;
+    this.available = available;
+    this.transitioning = false;
     if (this.state) {
       this.playing = this.resolve(this.state, this.hint);
       this.enter(this.playing);
@@ -37,10 +41,19 @@ export class Animator {
     const playing = this.resolve(state, hint);
     this.hint = hint;
     if (state !== this.state || serial !== this.serial || playing !== this.playing) {
+      const old = this.state;
+      const key = old + ':' + state;
+      const transition = this.set?.transitions?.[key];
+      // Only start from a compatible resting track. An expression or
+      // interrupted transition may have an entirely different silhouette.
+      const compatible = this.playing === old && !this.transitioning;
+      const use = old !== state && compatible && (playing === state || state === 'wake') &&
+        transition && this.set.animations[transition] && this.available(this.set.animations[transition]);
       this.state = state;
       this.serial = serial;
       this.playing = playing;
-      this.enter(playing);
+      this.transitioning = !!use;
+      this.enter(use ? transition : playing);
     } else {
       this.advance(dt);
     }
@@ -98,6 +111,7 @@ export class Animator {
       } else if (a.next) {
         const remainder = Math.max(0, this.t - duration);
         this.enter(a.next);
+        this.transitioning = false;
         this.t = remainder;
       } else {
         this.t = duration;

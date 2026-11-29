@@ -54,7 +54,7 @@ function rebuildWorld() {
 function applySprites({ set, baseUrl, version }) {
   return bank.apply(set, baseUrl, version).then(applied => {
     if (!applied) return;
-    animator.apply(set);
+    animator.apply(set, a => !!bank.image(a));
     scale = set.scale * Math.max(1, Math.round(dpr()));
     const size = bank.bodySize(scale);
     world.body.w = pet.body.w = size.w;
