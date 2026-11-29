@@ -109,3 +109,7 @@ Visual Final 4 / RC3: turn_stand, заменены 10 прежних PNG
 sprites-rc3 при точном совпадении старой графики; прежний
 профиль памяти и пользовательские наборы сохранены.
 См. docs/reports/VISUAL_FINAL4_RC3_REPORT.md.
+RC3 Acceptance: автоматический аудит реального пакета,
+254 кадра, 37080 проверок preview, 2/2 новых тестов.
+120 с упакованного RC3 с UIA/GPU, exit 0.
+См. docs/reports/RC3_ACCEPTANCE_REPORT.md.

@@ -98,6 +98,12 @@ RC3: tools/test-rc.cmd проверяет четыре изолированны�
 файлов, личности и доверия. test/final4-art.test.js проверяет
 замену резервных треков, стоячий разворот и размер физики.
 См. reports/VISUAL_FINAL4_RC3_REPORT.md.
+RC3 Acceptance: tools/audit-rc3-art.cmd проверяет упакованные
+кадры и слои предпросмотра; test/rc3-acceptance.test.js
+добавляет положительную и отрицательную проверку.
+tools/benchmark-electron.cmd 7200 overlay --uia --gpu --rc3
+запускает отдельный длительный тест, не меняя реальный профиль.
+См. reports/RC3_ACCEPTANCE_REPORT.md.
 
 Автоматизировать это нечем — нужен живой рабочий стол:
 

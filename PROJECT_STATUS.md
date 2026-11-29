@@ -141,6 +141,12 @@ Visual Final 4 / RC3: стоячий разворот, 62 записи 64x64,
 штатный RC2 получает отдельный sprites-rc3, остальные
 профили не перезаписываются. Ручная приёмка открыта.
 См. docs/reports/VISUAL_FINAL4_RC3_REPORT.md.
+RC3 Acceptance: аудит 50 PNG / 254 кадров / 37080
+расчётных комбинаций, без ошибок и обрезания в preview;
+2/2 новых целевых тестов. Реальный RC3 120 с, UIA 59/59,
+один worker, exit 0. Добавлена команда двухчасового прогона,
+сам многочасовой прогон и ручная приёмка открыты.
+См. docs/reports/RC3_ACCEPTANCE_REPORT.md.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

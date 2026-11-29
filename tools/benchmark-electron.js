@@ -7,27 +7,33 @@ import {buildMasterPreview} from './master-art.js';
 
 const electron=createRequire(import.meta.url)('electron');
 const seconds=Number(process.argv[2]??20);
-if(!Number.isInteger(seconds)||seconds<10||seconds>300)throw Error('seconds: 10..300');
+if(!Number.isInteger(seconds)||seconds<10||seconds>7200)throw Error('seconds: 10..7200');
 const mode=process.argv[3]??'both';
 if(!['overlay','preview','both'].includes(mode))throw Error('mode: overlay | preview | both');
 const gpu=process.argv.includes('--gpu');
 const uia=process.argv.includes('--uia');
+const packaged=process.argv.includes('--rc3');
+const executable=packaged?path.resolve('dist/Kapi-2.0.0-rc.3-win-x64/Kapi.exe'):electron;
+if(packaged&&!fs.existsSync(executable))throw Error('RC3 executable not found');
 const root=path.resolve('dist','perf-'+Date.now());
 fs.mkdirSync(root,{recursive:true});
-const sprites=buildMasterPreview(path.join(root,'sprites'),{polished:true});
+const sprites=packaged?null:buildMasterPreview(path.join(root,'sprites'),{polished:true});
 const personality={shyness:.5,laziness:.5,curiosity:.5,playfulness:.5,seed:1};
 for(const preview of mode==='both'?[false,true]:[mode==='preview']){
   const profile=path.join(root,preview?'preview-profile':'overlay-profile');
   fs.mkdirSync(profile,{recursive:true});
   fs.writeFileSync(path.join(profile,'personality.json'),JSON.stringify(personality));
-  const env={...process.env,KAPI_SPRITES:sprites,KAPI_SELFTEST:String(seconds),
+  const env={...process.env,KAPI_SELFTEST:String(seconds),
     KAPI_NO_UIA:'1',KAPI_PERF:'1'};
+  if(sprites)env.KAPI_SPRITES=sprites;else delete env.KAPI_SPRITES;
+  delete env.KAPI_TEST_RENDERER_CRASH;
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.KAPI_DEBUG;
   if(uia)delete env.KAPI_NO_UIA;
   if(preview)env.KAPI_PREVIEW='1';else delete env.KAPI_PREVIEW;
   const result=await new Promise((resolve,reject)=>{
-    const child=spawn(electron,['.',`--user-data-dir=${profile}`],{env,windowsHide:true});
+    const args=packaged?[]:['.'];
+    const child=spawn(executable,[...args,`--user-data-dir=${profile}`],{env,windowsHide:true});
     let out='',err='',pending='';
     let gpuJob=null;
     child.stdout.on('data',d=>{
@@ -49,13 +55,14 @@ for(const preview of mode==='both'?[false,true]:[mode==='preview']){
     throw Error('benchmark failed: '+result.out);
   const samples=result.out.split(/\r?\n/).filter(l=>l.startsWith('PERF ')).map(l=>JSON.parse(l.slice(5)));
   if(samples.length<3)throw Error('insufficient samples');
+  if(packaged&&!result.out.includes('selftest packaged=true version=2.0.0-rc.3'))throw Error('wrong packaged version');
   for(const s of samples)for(const k of ['cpuPercentSum','workingMiB','privateMiB','gpuProcessCPU'])
     if(!Number.isFinite(s[k])||s[k]<0)throw Error('invalid metric: '+k);
   const mean=k=>samples.reduce((n,s)=>n+s[k],0)/samples.length;
   const worker=samples.map(s=>s.uia?.perf).filter(Boolean);
   const first=worker[0],last=worker.at(-1);
   const continuous=first&&last&&worker.every(s=>s.pid===first.pid)&&last.ms>first.ms;
-  const summary={preview,uia,seconds,samples:samples.length,logicalCPU:samples[0].logicalCPU,
+  const summary={preview,uia,packaged,seconds,samples:samples.length,logicalCPU:samples[0].logicalCPU,
     cpuPercentSum:mean('cpuPercentSum'),workingMiB:mean('workingMiB'),
     privateMiB:mean('privateMiB'),firstPrivateMiB:samples[0].privateMiB,
     lastPrivateMiB:samples.at(-1).privateMiB,peakPrivateMiB:Math.max(...samples.map(s=>s.privateMiB)),
