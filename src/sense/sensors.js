@@ -12,6 +12,7 @@ import {
 import { DesktopIcons } from './icons.js';
 import { readTyping } from './typing.js';
 import { coversMonitor, FullscreenGate } from './fullscreen.js';
+import {PollTimers,pollIntervals} from './poll-timers.js';
 
 const VK_LBUTTON = 1, VK_RBUTTON = 2;
 const SHELL_CLASSES = new Set(['Progman', 'WorkerW', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'Windows.UI.Core.CoreWindow']);
@@ -72,7 +73,8 @@ export class Sensors {
     this.typing = null;
     this.uiaSpot = null;
     this.uiaAt = 0;
-    this.timers = [];
+    this.timers = new PollTimers();
+    this.running = false;
     this.rate = 'active';
     this.busy = true;
     this.movedAt = 0;
@@ -81,32 +83,36 @@ export class Sensors {
   get iconSource() { return this.icons.source; }
 
   start() {
+    if(this.running)return;
+    this.running=true;
     this.pollWindows();
     this.pollIcons();
     this.schedule();
   }
 
   stop() {
-    for (const t of this.timers) clearInterval(t);
-    this.timers = [];
+    this.running=false;
+    this.timers.clear();
+    this.icons.close();
   }
 
   // The pet asks for a slower heartbeat while she sleeps.
   setRate(rate) {
+    if(rate!=='active'&&rate!=='sleep')return;
     if (rate === this.rate) return;
     this.rate = rate;
     this.schedule();
   }
 
   schedule() {
-    this.stop();
-    const slow = this.rate === 'sleep';
+    if(!this.running)return;
     // A still cursor is polled lazily; the first movement speeds it back up,
     // so a lunge at the pet is still caught at full rate.
-    this.timers.push(setInterval(() => this.pollCursor(), slow ? 100 : this.busy ? 16 : 60));
-    this.timers.push(setInterval(() => this.pollWindows(), slow ? 1000 : 200));
-    this.timers.push(setInterval(() => this.pollIcons(), slow ? 10000 : 3000));
-    this.timers.push(setInterval(() => this.pollTyping(), slow ? 2000 : 150));
+    const ms=pollIntervals(this.rate,this.busy);
+    this.timers.update('cursor',ms.cursor,()=>this.pollCursor());
+    this.timers.update('windows',ms.windows,()=>this.pollWindows());
+    this.timers.update('icons',ms.icons,()=>this.pollIcons());
+    this.timers.update('typing',ms.typing,()=>this.pollTyping());
   }
 
   pollCursor() {

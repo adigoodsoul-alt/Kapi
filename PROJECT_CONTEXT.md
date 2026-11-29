@@ -71,3 +71,7 @@ Performance 1: экономная отрисовка предпросмотра,
 локальный benchmark-electron.cmd, CPU/RAM и пробный GPU Engine,
 170/170 тестов. См. docs/reports/PERFORMANCE_1_REPORT.md.
 Длительная работа, UIA, DPI, энергопотребление и Release открыты.
+Performance 2: жизненный цикл сенсоров и COM, независимый
+опрос, снижение idle IPC UIA, отдельный замер worker.
+120 с реального запуска, 174/174 тестов. См.
+docs/reports/PERFORMANCE_2_REPORT.md. Ручная приёмка открыта.

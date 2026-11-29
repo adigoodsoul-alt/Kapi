@@ -76,6 +76,11 @@ tools/benchmark-electron.cmd 60 overlay --gpu дополнительно
 фиксированная личность, результаты в dist/perf-*.
 См. reports/PERFORMANCE_1_REPORT.md. Короткий замер не заменяет
 длительный прогон и проверку разных рабочих столов.
+Performance 2: tools/benchmark-electron.cmd 120 overlay --uia
+проверяет живой UIA и отдельные метрики его процесса; тесты
+sensor-efficiency.test.js проверяют независимость таймеров,
+COM ownership, частоту idle heartbeat и смену worker.
+См. reports/PERFORMANCE_2_REPORT.md.
 
 Автоматизировать это нечем — нужен живой рабочий стол:
 

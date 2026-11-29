@@ -9,6 +9,8 @@ export class CaretWatchdog {
     this.stopping = false;
     this.nextStart = 0;
     this.lastBeat = 0;
+    this.heartbeats = 0;
+    this.perf = null;
   }
 
   setEnabled(enabled) {
@@ -48,11 +50,13 @@ export class CaretWatchdog {
       return;
     }
     this.child = child;
+    this.perf=null;
     this.stopping = false;
     this.lastBeat = now;
     const finish = () => {
       if (this.child !== child) return;
       this.child = null;
+      this.perf=null;
       this.stopping = false;
       this.nextStart = this.now() + this.retry;
       this.onSpot(null);
@@ -62,6 +66,9 @@ export class CaretWatchdog {
       if (msg?.error) { this.log(`наблюдатель за набором: ${msg.error}`); return; }
       if (!msg || !Object.hasOwn(msg, 'spot')) return;
       this.lastBeat = this.now();
+      this.heartbeats++;
+      if(msg.perf&&['ms','cpuUs','rssMiB'].every(k=>Number.isFinite(msg.perf[k])&&msg.perf[k]>=0))
+        this.perf={ms:msg.perf.ms,cpuUs:msg.perf.cpuUs,rssMiB:msg.perf.rssMiB,pid:child.pid};
       this.onSpot(msg.spot ?? null);
     });
     child.on('error', e => {

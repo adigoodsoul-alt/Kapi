@@ -8,11 +8,12 @@
 
 import {
   koffi, guid, comCall, release, ComQueryInterface, POINT,
-  CoInitializeEx, CoCreateInstance, CoTaskMemFree,
+  CoInitializeEx, CoUninitialize, CoCreateInstance, CoTaskMemFree,
   FindWindowW, FindWindowExW, ClientToScreen, IsWindowVisible, enumWindows, className,
   GetWindowThreadProcessId, OpenProcess, CloseHandle, VirtualAllocEx, VirtualFreeEx,
   ReadProcessMemory, WriteProcessMemory, SendMessageTimeoutW,
 } from './win32.js';
+import {ComLifetime} from './com-lifetime.js';
 
 const CLSID_ShellWindows = guid('9BA05972-F6A8-11CF-A442-00A0C90A8F39');
 const IID_IShellWindows = guid('85CB6900-4D95-11CF-960C-0080C7F4EE85');
@@ -50,10 +51,11 @@ function check(hr, what) {
 }
 
 class ComIcons {
-  constructor() { this.view = null; this.fv = null; this.fv2 = null; this.listView = 0; }
+  constructor() { this.view = null; this.fv = null; this.fv2 = null; this.listView = 0;
+    this.apartment=new ComLifetime(()=>CoInitializeEx(null,2),CoUninitialize); }
 
   open() {
-    CoInitializeEx(null, 2); // STA; "already initialised" is fine
+    this.apartment.open();
     const sw = [null], disp = [null], sp = [null], browser = [null], view = [null], fv = [null];
     try {
       check(CoCreateInstance(CLSID_ShellWindows, null, 0x17, IID_IShellWindows, sw), 'CoCreateInstance(ShellWindows)');
@@ -83,6 +85,8 @@ class ComIcons {
   close() {
     [this.fv2, this.fv, this.view].forEach(p => { try { release(p); } catch { /* explorer gone */ } });
     this.view = this.fv = this.fv2 = null;
+    this.listView=0;
+    this.apartment.close();
   }
 
   read() {
@@ -104,8 +108,9 @@ class ComIcons {
       const pidl = [null];
       if (failed(comCall(this.fv, FV_Item, P.Item, i, pidl)) || !pidl[0]) continue;
       const pt = {};
-      const hr = comCall(this.fv, FV_GetItemPosition, P.GetItemPosition, pidl[0], pt);
-      CoTaskMemFree(pidl[0]);
+      let hr;
+      try{hr=comCall(this.fv, FV_GetItemPosition, P.GetItemPosition, pidl[0], pt);}
+      finally{CoTaskMemFree(pidl[0]);}
       if (failed(hr)) continue;
       // GetItemPosition gives the icon image itself, not the whole cell
       // (checked against LVM_GETITEMRECT: cell 76x100, icon 48 at +14).
@@ -215,5 +220,9 @@ export class DesktopIcons {
       this.log(`ярлыки: ${e.message}, переподключаюсь`);
       return null;
     }
+  }
+  close(){
+    this.impl?.close();
+    this.impl=null;this.source='none';this.retryAt=0;
   }
 }

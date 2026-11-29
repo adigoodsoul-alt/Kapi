@@ -11,8 +11,10 @@
 
 import {
   koffi, guid, comCall, release, ComQueryInterface,
-  CoInitializeEx, CoCreateInstance, GetLastInputInfo, GetTickCount,
+  CoInitializeEx, CoUninitialize, CoCreateInstance, GetLastInputInfo, GetTickCount,
 } from './win32.js';
+import {ComLifetime} from './com-lifetime.js';
+import {UiaHeartbeat} from './uia-heartbeat.js';
 
 const oleaut32 = koffi.load('oleaut32.dll');
 
@@ -73,9 +75,10 @@ function idleSeconds() {
 }
 
 let automation = null;
+const apartment=new ComLifetime(()=>CoInitializeEx(null,0),CoUninitialize);
 
 function connect() {
-  CoInitializeEx(null, 0); // multi-threaded: UIA prefers it, and we own this process
+  apartment.open(); // multi-threaded; one initialization across reconnects
   const out = [null];
   const hr = CoCreateInstance(CLSID_CUIAutomation, null, 1 /* inproc */, IID_IUIAutomation, out);
   if (failed(hr) || !out[0]) throw new Error(`CoCreateInstance(UIAutomation): 0x${(hr >>> 0).toString(16)}`);
@@ -111,8 +114,9 @@ function caretOf(el) {
     comCall(range[0], RANGE_ExpandToEnclosingUnit, P.ExpandToEnclosingUnit, TextUnit_Character);
     const psa = [null];
     if (failed(comCall(range[0], RANGE_GetBoundingRectangles, P.GetBoundingRectangles, psa)) || !psa[0]) return null;
-    const rects = readRects(psa[0]);
-    SafeArrayDestroy(psa[0]);
+    let rects;
+    try{rects=readRects(psa[0]);}
+    finally{SafeArrayDestroy(psa[0]);}
     if (!rects.length) return null;
     const [x, y, w, h] = rects[0];
     if (!(h > 2 && h < 200)) return null;
@@ -146,12 +150,15 @@ function boxOf(el) {
 const send = msg => { if (process.send) process.send(msg); else console.log(JSON.stringify(msg)); };
 const debug = process.argv.includes('--debug');
 let failures = 0;
+const heartbeat=new UiaHeartbeat();
 
 function tick() {
   let spot = null;
+  let active=true;
   try {
     // Nobody is typing: do not poke other applications for nothing.
-    spot = debug || idleSeconds() < 20 ? read() : null;
+    active=debug||idleSeconds()<20;
+    spot = active ? read() : null;
     failures = 0;
     if (debug) {
       if (!automation) connect();
@@ -166,8 +173,21 @@ function tick() {
     try { release(automation); } catch { /* already gone */ }
     automation = null;
   }
-  send({ spot });
+  if(heartbeat.shouldSend(active,performance.now())){
+    const perf=process.env.KAPI_SELFTEST&&process.env.KAPI_PERF==='1'
+      ?{ms:performance.now(),cpuUs:Object.values(process.cpuUsage()).reduce((a,b)=>a+b,0),
+        rssMiB:process.memoryUsage.rss()/1048576}:undefined;
+    send(perf?{spot,perf}:{spot});
+  }
 }
 
-setInterval(tick, 250);
+const timer=setInterval(tick, 250);
+function cleanup(){
+  clearInterval(timer);
+  try{release(automation);}catch{}
+  automation=null;
+  apartment.close();
+}
+process.once('exit',cleanup);
+if(process.send)process.once('disconnect',()=>process.exit(0));
 tick();

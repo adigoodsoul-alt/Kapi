@@ -462,7 +462,10 @@ app.whenReady().then(() => {
               cpuPercentSum:sum(p=>p.cpu.percentCPUUsage),
               workingMiB:sum(p=>p.memory.workingSetSize)/1024,
               privateMiB:sum(p=>p.memory.privateBytes??0)/1024,
-              gpuProcessCPU:sum(p=>p.type==='GPU'?p.cpu.percentCPUUsage:0)
+              gpuProcessCPU:sum(p=>p.type==='GPU'?p.cpu.percentCPUUsage:0),
+              uia:{alive:!!watcher?.child?.pid&&!watcher.stopping,
+                included:m.some(p=>p.pid===watcher?.child?.pid),
+                heartbeats:watcher?.heartbeats??0,perf:watcher?.perf??null}
             }));
           };
           app.getAppMetrics(); // prime the delta-based CPU sampler

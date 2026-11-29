@@ -11,6 +11,7 @@ if(!Number.isInteger(seconds)||seconds<10||seconds>300)throw Error('seconds: 10.
 const mode=process.argv[3]??'both';
 if(!['overlay','preview','both'].includes(mode))throw Error('mode: overlay | preview | both');
 const gpu=process.argv.includes('--gpu');
+const uia=process.argv.includes('--uia');
 const root=path.resolve('dist','perf-'+Date.now());
 fs.mkdirSync(root,{recursive:true});
 const sprites=buildMasterPreview(path.join(root,'sprites'),{polished:true});
@@ -23,6 +24,7 @@ for(const preview of mode==='both'?[false,true]:[mode==='preview']){
     KAPI_NO_UIA:'1',KAPI_PERF:'1'};
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.KAPI_DEBUG;
+  if(uia)delete env.KAPI_NO_UIA;
   if(preview)env.KAPI_PREVIEW='1';else delete env.KAPI_PREVIEW;
   const result=await new Promise((resolve,reject)=>{
     const child=spawn(electron,['.',`--user-data-dir=${profile}`],{env,windowsHide:true});
@@ -50,11 +52,19 @@ for(const preview of mode==='both'?[false,true]:[mode==='preview']){
   for(const s of samples)for(const k of ['cpuPercentSum','workingMiB','privateMiB','gpuProcessCPU'])
     if(!Number.isFinite(s[k])||s[k]<0)throw Error('invalid metric: '+k);
   const mean=k=>samples.reduce((n,s)=>n+s[k],0)/samples.length;
-  const summary={preview,seconds,samples:samples.length,logicalCPU:samples[0].logicalCPU,
+  const worker=samples.map(s=>s.uia?.perf).filter(Boolean);
+  const first=worker[0],last=worker.at(-1);
+  const continuous=first&&last&&worker.every(s=>s.pid===first.pid)&&last.ms>first.ms;
+  const summary={preview,uia,seconds,samples:samples.length,logicalCPU:samples[0].logicalCPU,
     cpuPercentSum:mean('cpuPercentSum'),workingMiB:mean('workingMiB'),
     privateMiB:mean('privateMiB'),firstPrivateMiB:samples[0].privateMiB,
     lastPrivateMiB:samples.at(-1).privateMiB,peakPrivateMiB:Math.max(...samples.map(s=>s.privateMiB)),
-    gpuProcessCPU:mean('gpuProcessCPU'),gpuEngine:result.gpu};
+    gpuProcessCPU:mean('gpuProcessCPU'),gpuEngine:result.gpu,
+    uiaSamples:samples.filter(s=>s.uia?.alive).length,
+    uiaIncludedInElectron:samples.filter(s=>s.uia?.included).length,
+    uiaHeartbeats:samples.at(-1).uia?.heartbeats??0,
+    uiaRssMiB:worker.length?worker.reduce((n,s)=>n+s.rssMiB,0)/worker.length:null,
+    uiaCpuOneCorePercent:continuous?(last.cpuUs-first.cpuUs)/(last.ms-first.ms)/10:null};
   fs.writeFileSync(path.join(root,preview?'preview.json':'overlay.json'),JSON.stringify({summary,samples},null,2));
   console.log(JSON.stringify(summary));
 }

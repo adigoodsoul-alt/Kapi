@@ -57,6 +57,7 @@ export const ReadProcessMemory = kernel32.func('bool __stdcall ReadProcessMemory
 export const WriteProcessMemory = kernel32.func('bool __stdcall WriteProcessMemory(intptr proc, uintptr addr, void *buf, size_t size, _Out_ size_t *written)');
 
 export const CoInitializeEx = ole32.func('int32 __stdcall CoInitializeEx(void *reserved, uint32 flags)');
+export const CoUninitialize = ole32.func('void __stdcall CoUninitialize()');
 export const CoCreateInstance = ole32.func('int32 __stdcall CoCreateInstance(void *clsid, void *outer, uint32 ctx, void *iid, _Out_ void **ppv)');
 export const CoTaskMemFree = ole32.func('void __stdcall CoTaskMemFree(void *p)');
 
