@@ -44,8 +44,16 @@ function applyLayout(next) {
   const c = renderer.canvas;
   c.style.width = `${innerWidth}px`;
   c.style.height = `${innerHeight}px`;
+  if(bank.set)updateBodyScale(bank.set);
   rebuildWorld();
   lastKey = '';
+}
+
+function updateBodyScale(set){
+  scale=set.scale*Math.max(1,Math.round(dpr()));
+  const size=bank.bodySize(scale);
+  world.body.w=pet.body.w=size.w;
+  world.body.h=pet.body.h=size.h;
 }
 
 function rebuildWorld() {
@@ -62,10 +70,7 @@ function applySprites({ set, baseUrl, version }) {
     animator.apply(set, a => !!bank.image(a));
     motion.reset();
     emotions.reset();
-    scale = set.scale * Math.max(1, Math.round(dpr()));
-    const size = bank.bodySize(scale);
-    world.body.w = pet.body.w = size.w;
-    world.body.h = pet.body.h = size.h;
+    updateBodyScale(set);
     // How long a one-shot state should last: taken from the animation, so a
     // longer drawing stretches the state by itself. A group lasts as long as
     // its slowest variant, so no variant gets cut off.

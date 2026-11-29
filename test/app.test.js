@@ -15,11 +15,12 @@ const root = path.resolve('.');
 // Our own failures, as opposed to Chromium's usual chatter about GPU caches.
 const CRASH = /Uncaught|TypeError|ReferenceError|SyntaxError|Unhandled|not a function|cannot read/i;
 
-function runApp(spritesDir, seconds = 4, preview = false, memory = null) {
+function runApp(spritesDir, seconds = 4, preview = false, memory = null, crash = false) {
   return new Promise((resolve, reject) => {
     const env = { ...process.env, KAPI_SPRITES: spritesDir, KAPI_SELFTEST: String(seconds) };
     // Some terminals export this; it would run Electron as plain Node.
     delete env.ELECTRON_RUN_AS_NODE;
+    if(crash)env.KAPI_TEST_RENDERER_CRASH='1';else delete env.KAPI_TEST_RENDERER_CRASH;
     if (preview) env.KAPI_PREVIEW = '1';
     else delete env.KAPI_PREVIEW;
     // Own profile: do not touch the real personality, and do not fight a
@@ -148,5 +149,17 @@ test('starts with polished artwork, frame attachments and the combined preview',
     assert.match(out,/спрайты: всё в порядке/);
     assert.doesNotMatch(err,CRASH,err);
     assert.doesNotMatch(out,/сбой в/i,out);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('recovers a deliberately crashed overlay renderer in an isolated profile', {timeout:90000},async()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kapi-recovery-'));
+  try{
+    const {code,out,err}=await runApp(buildMasterPreview(path.join(dir,'sprites'),{polished:true}),8,false,null,true);
+    assert.equal(code,0);
+    assert.match(out,/selftest: forced renderer loss/);
+    assert.match(out,/оверлей: восстановление/);
+    assert.match(out,/selftest ok/,out+'\n'+err);
+    assert.doesNotMatch(out,/сбой в|предел перезапусков/i,out);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

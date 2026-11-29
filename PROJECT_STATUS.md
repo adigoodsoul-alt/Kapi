@@ -103,6 +103,12 @@ Performance 2: независимые таймеры, COM lifetime, idle heartbe
 UIA 1 Гц, отдельный замер UIA RSS/CPU. Контроль 120 с, 59/59
 выборок с живым UIA, 174/174 тестов. См. docs/reports/PERFORMANCE_2_REPORT.md.
 Многочасовой прогон, DPI, энергопотребление и Release открыты.
+Final Stability Audit: восстановление renderer с ограничением
+повторов, актуальный снимок сенсоров, пересчёт тела при layout,
+48 модельных минут в 24 конфигурациях, 178/178 тестов,
+180 с живого запуска UIA, 89/89 выборок, exit 0.
+См. docs/reports/FINAL_STABILITY_REPORT.md. RC pipeline,
+живая визуальная приёмка и многочасовой GUI soak открыты.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

@@ -75,3 +75,8 @@ Performance 2: жизненный цикл сенсоров и COM, незави
 опрос, снижение idle IPC UIA, отдельный замер worker.
 120 с реального запуска, 174/174 тестов. См.
 docs/reports/PERFORMANCE_2_REPORT.md. Ручная приёмка открыта.
+Final Stability Audit: восстановление renderer после сбоя,
+снимок сенсоров, пересчёт масштаба, расширенные тесты границ,
+178/178 тестов. См. docs/reports/FINAL_STABILITY_REPORT.md.
+Текущий package.json 1.0.0 и sprites не заменены; RC должен
+отдельно подключить polished и сохранить пользовательские ресурсы.

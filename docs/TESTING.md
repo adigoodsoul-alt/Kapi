@@ -81,6 +81,12 @@ Performance 2: tools/benchmark-electron.cmd 120 overlay --uia
 sensor-efficiency.test.js проверяют независимость таймеров,
 COM ownership, частоту idle heartbeat и смену worker.
 См. reports/PERFORMANCE_2_REPORT.md.
+Final Stability Audit: test/stability.test.js проверяет предел
+восстановлений, снимок сенсоров и изменение геометрии/тела.
+test/app.test.js принудительно завершает renderer отдельного
+тестового приложения и требует новый первый кадр. bounds.test.js
+прогоняет 24 конфигурации по 120 модельных секунд.
+См. reports/FINAL_STABILITY_REPORT.md.
 
 Автоматизировать это нечем — нужен живой рабочий стол:
 

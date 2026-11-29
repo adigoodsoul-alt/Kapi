@@ -21,6 +21,7 @@ import { Sensors, readMonitorList } from './sense/sensors.js';
 import { CaretWatchdog } from './sense/caret-watchdog.js';
 import { MouseCapture } from './sense/mouse-capture.js';
 import { GetWindowRect, GetAsyncKeyState } from './sense/win32.js';
+import {RecoveryBudget} from './render/recovery-budget.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let spritesDir = process.env.KAPI_SPRITES ? path.resolve(process.env.KAPI_SPRITES) : path.join(root, 'sprites');
@@ -37,6 +38,7 @@ const capture = new MouseCapture();
 let watcher = null, watcherTimer = null, watchTyping = !process.env.KAPI_NO_UIA, hovering = false;
 let overlayReady = false, previewReady = false;
 let quiet = false;
+let quitting=false;
 
 // --- installed copy ----------------------------------------------------------
 
@@ -171,20 +173,35 @@ function createOverlay() {
   });
   overlay.setAlwaysOnTop(true, 'screen-saver');
   overlay.setIgnoreMouseEvents(true);
+  const win=overlay,budget=new RecoveryBudget();
+  let visible=false,loaded=false,initialized=false,retryTimer=null;
   overlay.webContents.on('render-process-gone', () => {
     capture.set(false);
     hitBox = null;
     overlayReady = false;
     ignoring = true;
-    if (!overlay.isDestroyed()) overlay.setIgnoreMouseEvents(true);
+    hovering=false;
+    initialized=loaded=false;
+    if (win.isDestroyed()||quitting) return;
+    win.setIgnoreMouseEvents(true);
+    win.hide();
+    if(retryTimer!==null)return;
+    if(!budget.take()){
+      console.error('оверлей: предел перезапусков, требуется перезапуск приложения');
+      return;
+    }
+    console.log('оверлей: восстановление после завершения renderer');
+    retryTimer=setTimeout(()=>{
+      retryTimer=null;
+      if(!quitting&&!win.isDestroyed())win.loadFile(path.join(root,'src','overlay','index.html')).catch(e=>console.error('оверлей: '+e.message));
+    },500);
   });
   // ready-to-show can arrive before module scripts finish loading.
   // Send init only after both the native window and renderer are ready.
-  let visible = false, loaded = false, initialized = false;
   const initialize = () => {
     if (!visible || !loaded || initialized || overlay.isDestroyed()) return;
     initialized = true;
-    overlay.showInactive();
+    if(!quiet||selfTest)overlay.showInactive();
     const layout = placeOverlay();
     overlay.webContents.send('init', {
       personality, memory, seed: selfTest ? 1 : Math.floor(Math.random() * 2 ** 32), debug,
@@ -192,13 +209,14 @@ function createOverlay() {
     });
     ownWindows.add(hwndOf(overlay));
     sensors.start();
+    overlay.webContents.send('sense',sensors.snapshot());
     startCaretWatcher();
   };
   overlay.once('ready-to-show', () => {
     visible = true;
     initialize();
   });
-  overlay.webContents.once('did-finish-load', () => {
+  overlay.webContents.on('did-finish-load', () => {
     loaded = true;
     initialize();
   });
@@ -209,6 +227,10 @@ function createOverlay() {
     overlay.webContents.send('layout', placeOverlay());
   };
   for (const e of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(e, relayout);
+  win.once('closed',()=>{
+    clearTimeout(retryTimer);
+    for(const e of ['display-added','display-removed','display-metrics-changed'])screen.removeListener(e,relayout);
+  });
 }
 
 // Let the mouse through everywhere except the pet herself. Checked both when
@@ -254,7 +276,7 @@ function setQuiet(next) {
     // Smoke tests use an isolated profile and must render a frame even
     // if the host happens to have a fullscreen foreground application.
     if (!selfTest) overlay.hide();
-  } else if (!selfTest) overlay.showInactive();
+  } else if (!selfTest && !overlay.webContents.isCrashed()) overlay.showInactive();
 }
 
 // --- where the user is typing ------------------------------------------------
@@ -300,7 +322,8 @@ function openPreview() {
     preview.webContents.send('sprites', spritePayload());
   });
   preview.loadFile(path.join(root, 'src', 'preview', 'index.html'));
-  preview.on('closed', () => { preview = null; });
+  const handle=hwndOf(preview);
+  preview.on('closed', () => { ownWindows.delete(handle);preview = null; });
 }
 
 // --- tray -------------------------------------------------------------------
@@ -419,7 +442,7 @@ app.whenReady().then(() => {
     onUpdate: snap => {
       if (typeof snap.quiet === 'boolean') setQuiet(snap.quiet);
       if (snap.cursor) updateMousePass(snap.cursor);
-      if (overlay && !overlay.isDestroyed()) overlay.webContents.send('sense', snap);
+      if (overlay && !overlay.isDestroyed()&&!overlay.webContents.isCrashed()) overlay.webContents.send('sense', snap);
     },
   });
   ipcMain.on('hit', (e, box) => {
@@ -438,7 +461,7 @@ app.whenReady().then(() => {
     if (e.sender !== overlay?.webContents) return;
     if(memoryStore.save(snapshot))memory=normalizeMemory(snapshot);
   });
-  ipcMain.on('rate', (_e, rate) => sensors?.setRate(rate));
+  ipcMain.on('rate', (e, rate) => {if(e.sender===overlay?.webContents)sensors?.setRate(rate);});
   ipcMain.on('log', (_e, msg) => console.log(String(msg).slice(0, 2000)));
   ipcMain.on('ready', e => {
     if (e.sender === overlay?.webContents) overlayReady = true;
@@ -471,6 +494,15 @@ app.whenReady().then(() => {
           app.getAppMetrics(); // prime the delta-based CPU sampler
           perfTimer=setInterval(sample,2000);
         }
+        // Isolated test only: force a real renderer loss, then require a
+        // fresh first-frame acknowledgement before declaring success.
+        if(process.env.KAPI_TEST_RENDERER_CRASH==='1'){
+          setTimeout(()=>{
+            console.log('selftest: forced renderer loss');
+            overlayReady=false;
+            overlay.webContents.forcefullyCrashRenderer();
+          },500);
+        }
         setTimeout(() => {
           clearInterval(perfTimer);
           if (overlayReady && (!process.env.KAPI_PREVIEW || previewReady)) console.log('selftest ok');
@@ -488,6 +520,7 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => { /* the tray keeps her alive */ });
 app.on('before-quit', () => {
+  quitting=true;
   sensors?.stop();
   spriteWatcher?.close();
   stopCaretWatcher();

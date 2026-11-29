@@ -82,6 +82,14 @@ export class Sensors {
 
   get iconSource() { return this.icons.source; }
 
+  // A fresh renderer needs current state, not just future change events.
+  // Never replay a click or persist this transient snapshot.
+  snapshot(){
+    return {cursor:{...this.cursor,buttons:this.buttons},idleSec:this.sentIdle??idleSeconds(),
+      hour:this.sentHour??new Date().getHours(),windows:this.windows,icons:this.iconList??[],
+      typing:this.typing,quiet:this.fullscreen.active};
+  }
+
   start() {
     if(this.running)return;
     this.running=true;

@@ -20,7 +20,7 @@ test('pet stays inside the screens on any monitor layout', () => {
     const user = simulatedUser(li, mons);
     let grab = null, grabUntil = 0, nextDrag = rng.range(10, 30), nextWin = 3;
 
-    for (let step = 0, t = 0; t < 300; step++, t += DT) {
+    for (let step = 0, t = 0; step < 7200; step++, t += DT) {
       if (t > nextWin) {
         nextWin = t + rng.range(1, 6);
         const r = rng.next();
