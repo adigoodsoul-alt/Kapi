@@ -37,7 +37,7 @@ export class Animator {
     return hint && this.set?.animations?.[hint] ? hint : state;
   }
 
-  update(state, serial, dt, hint = null) {
+  update(state, serial, dt, hint = null, motion = null) {
     const playing = this.resolve(state, hint);
     this.hint = hint;
     if (state !== this.state || serial !== this.serial || playing !== this.playing) {
@@ -56,6 +56,10 @@ export class Animator {
       this.enter(use ? transition : playing);
     } else {
       this.advance(dt);
+    }
+    const a=this.anim;
+    if(a?.stride&&motion&&Number.isFinite(motion.distance)&&motion.distance>=0&&Number.isFinite(motion.scale)&&motion.scale>0){
+      this.frame=Math.floor((motion.distance/(a.stride*motion.scale)%1)*a.frames+1e-9)%a.frames;
     }
     return this.current();
   }

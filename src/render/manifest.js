@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const ANIM_KEYS = new Set(['frames', 'fps', 'loop', 'next', 'file', 'variants']);
+const ANIM_KEYS = new Set(['frames', 'fps', 'loop', 'next', 'file', 'variants', 'stride']);
 const TOP_KEYS = new Set(['scale', 'defaults', 'animations', 'transitions']);
 const DEFAULT_KEYS = new Set(['fps', 'loop']);
 
@@ -135,6 +135,11 @@ export function loadSprites(dir, states = []) {
       name, file, frames: spec.frames, fps, loop, next: loop ? null : spec.next ?? null,
       frameW: size.width / spec.frames, frameH: size.height, width: size.width, height: size.height,
     };
+    if (spec.stride !== undefined) {
+      if (loop && isPosNum(spec.stride) && spec.stride >= 4 && spec.stride <= 256)
+        result.animations[name].stride = spec.stride;
+      else warn(name, 'stride должен быть длиной цикла 4–256 px для циклической анимации');
+    }
   }
 
   // Groups: every variant must be a real, playable animation.

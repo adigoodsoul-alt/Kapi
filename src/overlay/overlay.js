@@ -12,11 +12,13 @@ import { expression } from '../behavior/expression.js';
 import { Animator } from '../render/animator.js';
 import { SpriteBank } from '../render/sprites.js';
 import { Renderer } from '../render/renderer.js';
+import { MotionClock, motionHint } from '../render/motion.js';
 
 const api = window.kapi;
 const renderer = new Renderer(document.getElementById('scene'));
 const bank = new SpriteBank();
 const animator = new Animator();
+const motion = new MotionClock();
 
 let world = null, pet = null, loop = null;
 let scale = 3, debug = false;
@@ -55,6 +57,7 @@ function applySprites({ set, baseUrl, version }) {
   return bank.apply(set, baseUrl, version).then(applied => {
     if (!applied) return;
     animator.apply(set, a => !!bank.image(a));
+    motion.reset();
     scale = set.scale * Math.max(1, Math.round(dpr()));
     const size = bank.bodySize(scale);
     world.body.w = pet.body.w = size.w;
@@ -122,6 +125,7 @@ function step(dt) {
     world, hour: sense.hour, idleSec: sense.idleSec, cursor: sense.cursor,
     grab, poke, click, typing, hovered, pointerDown: !!press, quiet,
   });
+  motion.sample(pet);
   poke = false;
   click = null;
   // Persist aggregates, not sensor snapshots or event history.
@@ -169,9 +173,10 @@ function tick() {
   if (press && press.moved && sense.cursor) grab = { x: sense.cursor.x, y: sense.cursor.y };
 
   const alpha = loop.advance(elapsed);
-  const hint = expression(pet);
+  const hint = motionHint(pet, bank.set) || expression(pet);
   const view = animator.update(pet.state, pet.stateSerial, elapsed,
-    hint && bank.image(bank.set?.animations?.[hint]) ? hint : null);
+    hint && bank.image(bank.set?.animations?.[hint]) ? hint : null,
+    {distance:motion.distance,scale});
   const x = pet.prevX + (pet.x - pet.prevX) * alpha;
   const y = pet.prevY + (pet.y - pet.prevY) * alpha;
 

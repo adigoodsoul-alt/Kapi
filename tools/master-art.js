@@ -7,6 +7,7 @@ import { brotliDecompressSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { PNG } from 'pngjs';
 import { restAnimations, restTransitions, restDir } from './rest-art.js';
+import { motionAnimations, motionDir } from './motion-art.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const masterDir = path.join(root, 'art-src', 'master-v2');
@@ -71,6 +72,11 @@ export function buildMasterPreview(destination) {
   }
   manifest.animations.idle = { variants: { rest_breathe: 10, rest_blink: 2, rest_ears: 1 } };
   manifest.transitions = restTransitions;
+  for (const [name, animation] of Object.entries(motionAnimations)) {
+    fs.copyFileSync(path.join(motionDir, name + '.png'), path.join(out, name + '.png'));
+    manifest.animations[name] = {...animation};
+  }
+  manifest.animations.walk_motion.stride = 24;
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
   return out;
 }
