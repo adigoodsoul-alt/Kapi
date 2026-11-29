@@ -132,7 +132,7 @@ api.onSense(s => {
 function step(dt) {
   pet.step(dt, {
     world, hour: sense.hour, idleSec: sense.idleSec, cursor: sense.cursor,
-    grab, poke, click, typing, hovered, pointerDown: !!press, quiet,
+    grab, poke, click, typing, hovered, contactBox:hitBox, pointerDown: !!press, quiet,
   });
   motion.sample(pet);
   poke = false;

@@ -9,7 +9,7 @@ import {loadSprites} from '../src/render/manifest.js';
 import {STATES} from '../src/behavior/states.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-export const RC_VERSION='2.0.0-rc.1';
+export const RC_VERSION='2.0.0-rc.2';
 export function buildRC(destination){
   if(process.platform!=='win32'||process.arch!=='x64')throw Error('Windows x64 required');
   const out=path.resolve(destination);
@@ -51,5 +51,5 @@ export function buildRC(destination){
   return out;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  console.log(buildRC(process.argv[2]??path.join(root,'dist','Kapi-2.0.0-rc.1-win-x64')));
+  console.log(buildRC(process.argv[2]??path.join(root,'dist','Kapi-'+RC_VERSION+'-win-x64')));
 }

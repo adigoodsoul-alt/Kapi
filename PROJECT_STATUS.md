@@ -114,6 +114,11 @@ RC1: отдельная автономная сборка Windows x64 2.0.0-rc.1
 запуска fresh/legacy PASS с UIA. Профиль kapi-rc1, без
 автоматического автозапуска. Установщик не собран.
 См. docs/reports/RC1_REPORT.md.
+RC2: исправлены развороты при поглаживании и геометрия жеста,
+каталог разделён на основные и резервные анимации.
+185/185 тестов, fresh/legacy packaged PASS, отдельный EXE
+dist/Kapi-2.0.0-rc.2-win-x64/Kapi.exe, прежний профиль RC.
+См. docs/reports/RC2_REPORT.md. Ручная приёмка открыта.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

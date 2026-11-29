@@ -7,6 +7,7 @@ import {drawProp,previewProp} from '../render/props.js';
 import {previewEmotions} from '../render/emotions.js';
 import {previewGeometry} from '../render/frame-geometry.js';
 import {PreviewPaintCache} from './paint-cache.js';
+import {previewCatalog} from './catalog.js';
 
 const bank = new SpriteBank();
 const cards = [];
@@ -36,12 +37,18 @@ function build() {
   grid.innerHTML = '';
   cards.length = 0;
 
-  const names = Object.keys(set.animations).sort((a, b) => {
+  const {current,reserve}=previewCatalog(set);
+  const names = [...current,...reserve].sort((a, b) => {
     const ga = !!set.animations[a].variants, gb = !!set.animations[b].variants;
     return ga === gb ? a.localeCompare(b) : ga ? -1 : 1;
   });
+  const legacyGrid=document.getElementById('legacy-grid');
+  legacyGrid.innerHTML='';
+  document.getElementById('legacy').hidden=!reserve.length;
+  document.getElementById('legacy-count').textContent=reserve.length;
+  const reserved=new Set(reserve);
   document.getElementById('count').textContent = names.length
-    ? `— ${names.length}, масштаб ${set.scale}x`
+    ? `— ${current.length} основных, масштаб ${set.scale}x`
     : '';
 
   if (!names.length) {
@@ -82,7 +89,8 @@ function build() {
     title.className = 'name';
     title.textContent = name;
     card.append(stage, title, meta);
-    grid.append(card);
+    (reserved.has(name)?legacyGrid:grid).append(card);
+    if(reserved.has(name))tag('резерв / прежняя графика');
 
     const animator = new Animator();
     animator.apply(set);

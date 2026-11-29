@@ -23,10 +23,16 @@
   .problem b { display: block; color: #cfd6e2; }
   .ok { color: #35e08a; }
   .empty { color: #7c8798; padding: 24px; text-align: center; }
+  details { margin-top: 20px; }
+  summary { cursor: pointer; color: #a9b4c4; margin-bottom: 12px; }
 </style>
 <main>
   <h1>Анимации <span id="count"></span></h1>
   <div class="grid" id="grid"></div>
+  <details id="legacy" hidden><summary>Резервные и прежние анимации (<span id="legacy-count"></span>)</summary>
+    <p>Сохранены для совместимости. Не все эти позы переработаны.</p>
+    <div class="grid" id="legacy-grid"></div>
+  </details>
 </main>
 <aside>
   <h1>Проверка манифеста</h1>

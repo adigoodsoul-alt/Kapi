@@ -18,16 +18,18 @@ export class StrokeGesture {
   sample(pet, c) {
     const now = pet.time, cur = c.cursor;
     const resting = pet.state === 'idle' || pet.state === 'sit' || pet.state === 'groom';
-    if (!cur || !c.hovered || c.pointerDown || c.grab || c.poke || c.click ||
+    const b=c.contactBox;
+    const outside=cur&&(b?cur.x<b.x-8||cur.x>b.x+b.w+8||cur.y<b.y-8||cur.y>b.y+b.h+8:
+      Math.abs(cur.x-pet.x)>pet.body.w*.6||Math.abs(cur.y-(pet.y-pet.body.h/2))>pet.body.h*.6);
+    if (!cur || (!c.hovered&&!c.gentleHand) || c.pointerDown || c.grab || c.poke || c.click ||
         pet.mode !== 'ground' || pet.asleep || !resting ||
-        Math.abs(cur.x - pet.x) > pet.body.w * 0.6 ||
-        Math.abs(cur.y - (pet.y - pet.body.h / 2)) > pet.body.h * 0.6 ||
+        outside ||
         cur.speed > 650 || now < this.cooldownUntil) {
       this.reset();
       return false;
     }
     // Measure real cursor displacement; duplicated sensor samples contribute zero.
-    const unit = Math.max(30, pet.body.w);
+    const unit = Math.max(30, b?.w??pet.body.w);
     if (!this.last || now - this.started > 4 || now - this.movedAt > 0.65) {
       this.reset();
       this.last = { x: cur.x, y: cur.y };

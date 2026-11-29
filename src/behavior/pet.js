@@ -42,6 +42,8 @@ export class Pet {
     this.encounters = new Encounters(seed ?? this.persona.seed ?? 1);
     this.continuity = new Continuity();
     this.stroke = new StrokeGesture();
+    this.handUntil = -Infinity;
+    this.handStarted = null;
     this.presence = new Presence();
     this.novelty = new Novelty();
     this.terrain = new TerrainMemory();
@@ -133,6 +135,7 @@ export class Pet {
     this.novelty.observe(world.shelves, this.time);
     this.terrain.observe(world.shelves, this.time);
     this.senseCursor(c, dt);
+    this.senseHand(c);
     this.brain.tick(this, dt);
     if (c.quiet) {
       this.presence.armed = false;
@@ -165,12 +168,18 @@ export class Pet {
         speed: Math.hypot(cur.vx || 0, cur.vy || 0),
       };
     }
+    const b=input.contactBox;
+    const contactBox=!quiet&&b&&[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.w>0&&b.h>0?b:null;
+    // The rendered box can be different from the legacy physics body.
+    // Use the locally available geometry without waiting for IPC hover.
+    const hovered=contactBox&&cursor?cursor.x>=contactBox.x&&cursor.x<=contactBox.x+contactBox.w&&
+      cursor.y>=contactBox.y&&cursor.y<=contactBox.y+contactBox.h:!!input.hovered;
     return {
       world: input.world, hour, alert: Math.max(0,Math.min(1,alertness(hour)+
         (quiet||isNight(hour)?0:this.habits.alertAdjustment(hour)))), night: isNight(hour),
       idleSec: input.idleSec ?? 0, cursor, grab: quiet ? null : input.grab || null,
       poke: !quiet && !!input.poke, click: quiet ? null : input.click || null,
-      typing: quiet ? null : input.typing || null, hovered: !quiet && !!input.hovered,
+      typing: quiet ? null : input.typing || null, hovered: !quiet && hovered,contactBox,
       pointerDown: !!input.pointerDown || !!cursor?.buttons,
       quiet,
     };
@@ -204,6 +213,25 @@ export class Pet {
     this.cursorInterest = Math.max(0, Math.min(5, this.cursorInterest + (lingering ? dt : -0.5 * dt)));
   }
 
+  // Give a gentle hand a short opportunity to stroke before facing or
+  // autonomous movement can move the body away from the pointer.
+  senseHand(c) {
+    const resting=['idle','sit','groom','walk'].includes(this.state);
+    const safe=!c.quiet&&!c.grab&&!c.pointerDown&&!c.poke&&!c.click&&
+      this.mode==='ground'&&!this.asleep&&resting&&(this.script?.priority??0)<PRIORITY.nightSleep;
+    const cur=c.cursor;
+    if(!safe||!cur||cur.speed>650){
+      this.handUntil=-Infinity;this.handStarted=null;return;
+    }
+    if(c.hovered){
+      if(this.handStarted===null)this.handStarted=this.time;
+      this.handUntil=Math.min(this.handStarted+4,this.time+.35);
+    }else if(this.time>this.handUntil){
+      this.handStarted=null;
+    }
+    c.gentleHand=this.time<this.handUntil;
+  }
+
   interrupts(c) {
     const pri = this.script ? this.script.priority : -1;
 
@@ -224,7 +252,7 @@ export class Pet {
     // A hand resting on her is not a threat: she goes on with what she was
     // doing, but does not bolt from the cursor that is about to grab her.
     const p = this.persona, cur = c.cursor;
-    if (!c.hovered && pri < PRIORITY.scared && this.time > this.scareUntil) {
+    if (!c.hovered && !c.gentleHand && pri < PRIORITY.scared && this.time > this.scareUntil) {
       const radius = this.body.w * 1.1 + 150 * p.shyness;
       const limit = 2200 * (1.35 - 0.8 * p.shyness) * (1 + this.habituation) * (this.asleep ? 1.8 : 1)
         * (1 + 0.35 * (this.brain.trust - 0.5)) * (1 - 0.12 * this.brain.stress);
@@ -253,7 +281,7 @@ export class Pet {
     }
     // A greeting is an invitation, not an obligation. Never interrupt sleep,
     // a committed ordinary action, or any physical/emotional interrupt.
-    if (this.presence.ready(this.time) && !this.asleep && !c.pointerDown &&
+    if (this.presence.ready(this.time) && !c.gentleHand && !this.asleep && !c.pointerDown &&
         c.idleSec < 3 && !c.typing && c.cursor && c.cursor.dist < 900 &&
         c.cursor.speed < 400 && this.brain.stress < 0.35 &&
         this.needs.energy > 0.3 && (pri < 0 || (pri === 0 && this.script?.action?.interruptible))) {
@@ -312,6 +340,12 @@ export class Pet {
     // intentions on a support while fullscreen/quiet suppresses input.
     if(c.quiet&&this.mode==='ground'&&['greet','pester','approachCursor','watchCursor','companionship'].includes(this.script?.name))
       this.endScript();
+    if(c.gentleHand&&this.mode==='ground'&&(this.script?.priority??0)<PRIORITY.nightSleep){
+      // Stop an ordinary walk without freezing a walking sprite in mid-step.
+      // Do not complete or reward an interrupted autonomous action.
+      if(this.state==='walk'){this.endScript();this.setState('idle');}
+      return;
+    }
     // Nothing to stand on and nothing running: she is stuck (a script died
     // mid-air, say). Drop her; the fall interrupt takes it from there.
     if (this.mode !== 'ground' && !this.script) {
@@ -394,6 +428,7 @@ export class Pet {
 
   // Turn towards a nearby moving cursor, otherwise glance around now and then.
   attend(faceCursor) {
+    if(this.ctx?.gentleHand||this.ctx?.hovered||this.script?.name==='stroked')return;
     if(this.rare.active?.name==='butterfly'||this.rare.active?.name==='bath')return;
     this.lookTimer -= this.dt;
     if (this.lookTimer > 0) return;

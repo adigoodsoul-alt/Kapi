@@ -6,7 +6,7 @@ import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {RC_VERSION} from './build-rc.js';
 
-const dir=path.resolve(process.argv[2]??'dist/Kapi-2.0.0-rc.1-win-x64');
+const dir=path.resolve(process.argv[2]??'dist/Kapi-'+RC_VERSION+'-win-x64');
 const info=JSON.parse(fs.readFileSync(path.join(dir,'release-info.json'),'utf8'));
 const bundle=path.join(dir,'resources','app','sprites');
 const hash=file=>createHash('sha256').update(fs.readFileSync(file)).digest('hex');
