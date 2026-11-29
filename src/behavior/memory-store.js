@@ -9,17 +9,20 @@ export class MemoryStore {
     this.log = log;
     this.readOnly = false;
     this.last = null;
+    this.legacy = null;
   }
 
   load() {
     try {
-      const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      const source = fs.readFileSync(this.file);
+      const raw = JSON.parse(source.toString('utf8'));
       // Do not downgrade profiles written by a future version.
-      if (raw?.version !== MEMORY_VERSION) {
+      if (raw?.version !== MEMORY_VERSION && raw?.version !== 1) {
         this.readOnly = true;
         this.log('память: неизвестная версия, файл оставлен без изменений');
         return normalizeMemory(null);
       }
+      if(raw.version===1)this.legacy=source;
       const memory = normalizeMemory(raw);
       return memory;
     } catch (e) {
@@ -38,8 +41,18 @@ export class MemoryStore {
     const tmp = this.file + '.tmp';
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      if(this.legacy!==null){
+        // Never replace a different backup or a profile changed since load.
+        if(!fs.readFileSync(this.file).equals(this.legacy))throw Error('профиль изменён после чтения');
+        const backup=this.file+'.v1.bak';
+        try{fs.writeFileSync(backup,this.legacy,{mode:0o600,flag:'wx'});}
+        catch(e){
+          if(e.code!=='EEXIST'||!fs.readFileSync(backup).equals(this.legacy))throw e;
+        }
+      }
       fs.writeFileSync(tmp, data, { encoding: 'utf8', mode: 0o600 });
       fs.renameSync(tmp, this.file);
+      this.legacy=null;
       this.last = data;
       return true;
     } catch (e) {

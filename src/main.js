@@ -15,6 +15,7 @@ import { loadSprites, formatProblems } from './render/manifest.js';
 import { STATES } from './behavior/states.js';
 import { repairPersonality } from './behavior/personality.js';
 import { MemoryStore } from './behavior/memory-store.js';
+import { normalizeMemory } from './behavior/brain.js';
 import { Sensors, readMonitorList } from './sense/sensors.js';
 import { CaretWatchdog } from './sense/caret-watchdog.js';
 import { MouseCapture } from './sense/mouse-capture.js';
@@ -434,7 +435,7 @@ app.whenReady().then(() => {
   });
   ipcMain.on('brain-memory', (e, snapshot) => {
     if (e.sender !== overlay?.webContents) return;
-    memoryStore.save(snapshot);
+    if(memoryStore.save(snapshot))memory=normalizeMemory(snapshot);
   });
   ipcMain.on('rate', (_e, rate) => sensors?.setRate(rate));
   ipcMain.on('log', (_e, msg) => console.log(String(msg).slice(0, 2000)));

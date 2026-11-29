@@ -30,20 +30,28 @@ export class RareEvents {
     this.lastState=p.state;
     const eligible=this.eligible(p);
     if(this.active){
-      if(p.time>=this.active.until||p.stateSerial!==this.active.serial||
+      if(p.stateSerial!==this.active.serial||
          p.support?.src!==this.active.src||
          !eligible.includes(this.active.name))this.active=null;
+      else if(p.time>=this.active.until){
+        p.habits?.complete(this.active.name,this.active.before,p);
+        this.active=null;
+      }
       else if(dt>0){
         if(this.active.name==='bath')p.brain.stress=Math.max(0,p.brain.stress-.018*dt);
         if(this.active.name==='butterfly')p.needs.curiosity=Math.max(0,p.needs.curiosity-.025*dt);
+        if(this.active.name==='mandarin')p.brain.joy=Math.min(1,p.brain.joy+.025*dt);
       }
       return;
     }
     if(p.time<this.next||!eligible.length)return;
     const choices=eligible.filter(n=>(this.cooldowns[n]??0)<=p.time);
     if(!choices.length)return;
-    const name=this.rng.pick(choices);
-    this.active={name,serial:p.stateSerial,src:p.support?.src,started:p.time,until:p.time+DURATIONS[name]};
+    const weights=choices.map(name=>1+5*(p.habits?.bias(name)??0));
+    let roll=this.rng.next()*weights.reduce((a,b)=>a+b,0);
+    const name=choices.find((_,i)=>(roll-=weights[i])<0)??choices.at(-1);
+    this.active={name,serial:p.stateSerial,src:p.support?.src,started:p.time,until:p.time+DURATIONS[name],
+      before:p.habits?.measure(name,p)};
     this.cooldowns[name]=p.time+(['mandarin','bath','butterfly'].includes(name)?1200:600);
     this.next=p.time+this.rng.range(180,420);
   }

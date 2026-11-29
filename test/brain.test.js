@@ -9,6 +9,8 @@ import { ACTIONS, hold, pester } from '../src/behavior/actions.js';
 import { layouts, makeScene, DT } from './helpers.js';
 
 const profile = (trust = 0.5, rest = [0, 0, 0]) => ({ version: 1, trust, rest });
+const profile2 = (trust = 0.5, rest = [0, 0, 0]) => ({ version: 2, trust, rest,
+  habits:{bins:Array.from({length:6},()=>({total:0,active:0})),rewards:{}} });
 const step = (pet, world, seconds, input = {}) => {
   for (let i = 0; i < Math.round(seconds / DT); i++) pet.step(DT, { world, hour: 12, ...input });
 };
@@ -182,18 +184,18 @@ test('memory stores bounded aggregates only, preserves corrupt and future-versio
   try {
     const file = path.join(dir, 'brain-memory.json');
     const store = new MemoryStore(file, () => {});
-    assert.deepEqual(store.load(), profile());
-    assert.equal(store.save({ ...profile(0.8, [50, 0, 9000]), coordinates: [22, 33], text: 'not saved' }), true);
-    assert.deepEqual(new MemoryStore(file).load(), profile(0.8, [50, 0, 3600]));
-    assert.equal(store.save(profile(0.7, [1, 2, 3])), true);
-    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), profile(0.7, [1, 2, 3]));
+    assert.deepEqual(store.load(), profile2());
+    assert.equal(store.save({ ...profile2(0.8, [50, 0, 9000]), coordinates: [22, 33], text: 'not saved' }), true);
+    assert.deepEqual(new MemoryStore(file).load(), profile2(0.8, [50, 0, 3600]));
+    assert.equal(store.save(profile2(0.7, [1, 2, 3])), true);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), profile2(0.7, [1, 2, 3]));
     for (const raw of ['{broken', '{"version":99,"future":true}']) {
       fs.writeFileSync(file, raw);
       const readonly = new MemoryStore(file, () => {});
-      assert.deepEqual(readonly.load(), profile());
-      assert.equal(readonly.save(profile(0.9)), false);
+      assert.deepEqual(readonly.load(), profile2());
+      assert.equal(readonly.save(profile2(0.9)), false);
       assert.equal(fs.readFileSync(file, 'utf8'), raw);
     }
-    assert.deepEqual(normalizeMemory(profile(-10, [NaN, -4, 12])), profile(0, [0, 0, 12]));
+    assert.deepEqual(normalizeMemory(profile(-10, [NaN, -4, 12])), profile2(0, [0, 0, 12]));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

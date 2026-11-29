@@ -63,11 +63,14 @@ test('session routine learns only bounded aggregate observations; quiet time exc
   assert.equal(JSON.stringify(h.bins),before);
   for(let i=0;i<1000;i++)h.observe({hour:8,idleSec:5},30);
   assert.ok(h.bin(8).total<=121);
+  assert.equal(h.alertAdjustment(8),0,'unobserved period loses confidence');
+  for(let i=0;i<20;i++)h.observe({hour:12,idleSec:600},30);
   const {pet,world}=scene();
   pet.habits=h;
   assert.ok(pet.context({world,hour:8}).alert>pet.context({world,hour:8,quiet:true}).alert);
   assert.equal(pet.context({world,hour:0}).alert,.08);
-  assert.deepEqual(Object.keys(pet.brain.snapshot()).sort(),['rest','trust','version']);
+  assert.deepEqual(Object.keys(pet.memorySnapshot()).sort(),['habits','rest','trust','version']);
+  assert.deepEqual(pet.memorySnapshot().habits,h.snapshot());
 });
 
 test('completed rewarding actions form modest preferences, interrupted actions do not',()=>{

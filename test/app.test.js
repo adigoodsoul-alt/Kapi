@@ -37,7 +37,9 @@ function runApp(spritesDir, seconds = 4, preview = false, memory = null) {
       clearTimeout(timer);
       let savedMemory = null;
       try { savedMemory = JSON.parse(fs.readFileSync(memoryFile, 'utf8')); } catch { /* reported by test */ }
-      resolve({ code, out, err, savedMemory });
+      let backup=null;
+      try {backup=JSON.parse(fs.readFileSync(memoryFile+'.v1.bak','utf8'));}catch{}
+      resolve({ code, out, err, savedMemory, backup });
     });
   });
 }
@@ -74,15 +76,17 @@ test('starts with a manifest full of mistakes', { timeout: 90_000 }, async () =>
 });
 
 test('starts with the real sprites and opens the animation preview', { timeout: 90000 }, async () => {
-  const { code, out, err, savedMemory } = await runApp(path.join(root, 'sprites'), 5, true,
+  const { code, out, err, savedMemory, backup } = await runApp(path.join(root, 'sprites'), 5, true,
     { version: 1, trust: 0.72, rest: [60, 0, 0], extra: 'discard' });
   assert.match(out, /selftest ok/, `app did not reach the end\n${out}\n${err}`);
   assert.equal(code, 0);
   assert.match(out, /спрайты: всё в порядке/);
   assert.doesNotMatch(err, CRASH, err);
   assert.doesNotMatch(out, /сбой в/i, out);
-  assert.deepEqual(Object.keys(savedMemory).sort(), ['rest', 'trust', 'version']);
-  assert.equal(savedMemory.version, 1);
+  assert.deepEqual(Object.keys(savedMemory).sort(), ['habits', 'rest', 'trust', 'version']);
+  assert.equal(savedMemory.version, 2);
+  assert.deepEqual(backup,{version:1,trust:0.72,rest:[60,0,0],extra:'discard'});
+  assert.equal(savedMemory.habits.bins.length,6);
   assert.equal(savedMemory.trust, 0.72);
   assert.ok(savedMemory.rest[0] >= 50);
 });

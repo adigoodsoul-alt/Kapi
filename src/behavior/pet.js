@@ -35,7 +35,7 @@ export class Pet {
     this.oneShot = { wake: 0.8, land: 0.35, ...oneShot };
     this.needs = initialNeeds(this.rng);
     this.brain = new Brain(memory);
-    this.habits = new Habits();
+    this.habits = new Habits(this.brain.memory.habits);
     this.rare = new RareEvents(seed ?? this.persona.seed ?? 1);
     this.stroke = new StrokeGesture();
     this.presence = new Presence();
@@ -64,6 +64,7 @@ export class Pet {
   }
 
   get speedMul() { return 1.15 - 0.3 * this.persona.laziness; }
+  memorySnapshot(){return {...this.brain.snapshot(),habits:this.habits.snapshot()};}
 
   // Put the pet on a random floor (or where asked).
   spawn(world, x) {

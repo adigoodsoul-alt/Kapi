@@ -1,17 +1,19 @@
 // A small affect and learning model. All clocks are simulation time.
 // The durable part contains no window handles, coordinates or input history.
+import {normalizeHabits} from './habits.js';
 const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
 const number = (v, fallback, max = 1) => typeof v === 'number' && Number.isFinite(v)
   ? clamp(v, 0, max) : fallback;
 const ZONES = ['left', 'middle', 'right'];
-export const MEMORY_VERSION = 1;
+export const MEMORY_VERSION = 2;
 
 export function normalizeMemory(raw) {
-  const data = raw?.version === MEMORY_VERSION ? raw : null;
+  const data = raw?.version === MEMORY_VERSION || raw?.version === 1 ? raw : null;
   return {
     version: MEMORY_VERSION,
     trust: number(data?.trust, 0.5),
     rest: ZONES.map((_, i) => number(data?.rest?.[i], 0, 3600)),
+    habits: normalizeHabits(data?.version===MEMORY_VERSION?data.habits:null),
   };
 }
 

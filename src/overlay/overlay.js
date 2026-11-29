@@ -133,7 +133,7 @@ function step(dt) {
   if (pet.time >= nextMemory || pet.brain.trust !== lastTrust) {
     nextMemory = pet.time + 10;
     lastTrust = pet.brain.trust;
-    api.memory(pet.brain.snapshot());
+    api.memory(pet.memorySnapshot());
   }
 }
 
