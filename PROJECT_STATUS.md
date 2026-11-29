@@ -86,6 +86,10 @@ Expressive Art: 34 импортированные позы, 11 треков, в�
 независимых эмоциональных эффектов, 156/156 тестов.
 Запуск tools/preview-expressive.cmd; ручная приёмка открыта.
 См. docs/reports/EXPRESSIVE_ART_REPORT.md.
+Approved Daily Art: 42 импортированные позы, 10 треков,
+безопасный визуальный перекат, 161/161 тестов.
+Запуск tools/preview-daily.cmd. См. docs/reports/APPROVED_DAILY_REPORT.md.
+Ручная художественная приёмка, Performance и Release открыты.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

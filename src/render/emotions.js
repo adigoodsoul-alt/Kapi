@@ -15,6 +15,7 @@ function kind(p,view,quiet,enabled){
   const n=view.anim?.name;
   if(p.asleep&&p.state==='sleep')return 'zzz';
   if(p.state==='scared')return 'shock';
+  if(p.state==='play'&&n==='play_roll'&&p.intentPhase==='playFinish')return 'spark';
   if(!['idle','sit'].includes(p.state))return null;
   if(p.dailyCue==='wary'||n==='daily_wary')return 'drop';
   if(p.dailyCue==='delight'||n==='daily_delight'||n==='daily_satisfied')return 'spark';
@@ -49,6 +50,6 @@ export function emotionLayers(cue,age,view,box){
 }
 export function previewEmotions(view,box,age,enabled){
   if(!enabled)return [];
-  const cue={sleep:'zzz',rare_dream:'zzz',scared:'shock',scared_motion:'shock',affection:'heart',alert:'attention',daily_delight:'spark',daily_satisfied:'spark',daily_wary:'drop',rare_sneeze:'strain',rare_hiccup:'strain'}[view.anim?.name];
+  const cue={sleep:'zzz',rare_dream:'zzz',scared:'shock',scared_motion:'shock',affection:'heart',alert:'attention',daily_delight:'spark',daily_satisfied:'spark',daily_wary:'drop',rare_sneeze:'strain',rare_hiccup:'strain',play_roll:'spark'}[view.anim?.name];
   return emotionLayers(cue,age%4,view,box);
 }

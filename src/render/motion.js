@@ -10,6 +10,12 @@ export function motionHint(pet, set) {
     const name = pet.lastFall > 350 ? 'motion_land_heavy' : 'motion_land';
     return has(name) ? name : null;
   }
+  // The roll is a visual one-shot in the already existing playFinish
+  // phase. It must not be used on narrow shelves, in the air or in quiet.
+  if(has('play_roll')&&pet.state==='play'&&pet.mode==='ground'&&
+      pet.intentPhase==='playFinish'&&!pet.ctx?.quiet&&pet.support?.kind==='floor'&&
+      Math.min(pet.x-pet.support.x1,pet.support.x2-pet.x)>=pet.body.w/2)
+    return 'play_roll';
   return null;
 }
 

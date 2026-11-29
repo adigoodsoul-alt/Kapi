@@ -126,3 +126,15 @@ test('starts with expressive artwork and independent effects in preview', { time
     assert.doesNotMatch(out,/сбой в/i,out);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('starts with approved daily artwork and the combined preview', { timeout: 90000 }, async () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kapi-daily-approved-app-'));
+  try{
+    const {code,out,err}=await runApp(buildMasterPreview(path.join(dir,'sprites'),{approvedDaily:true}),5,true);
+    assert.equal(code,0);
+    assert.match(out,/selftest ok/,out+'\n'+err);
+    assert.match(out,/спрайты: всё в порядке/);
+    assert.doesNotMatch(err,CRASH,err);
+    assert.doesNotMatch(out,/сбой в/i,out);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});

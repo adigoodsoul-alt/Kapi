@@ -122,6 +122,10 @@ Expressive Art добавляет 34 позы из утверждённого л
 11 треков и отдельный слой восьми эффектов. Запуск
 tools/preview-expressive.cmd; прежний Approved Art сохранён.
 Подробнее: reports/EXPRESSIVE_ART_REPORT.md.
+Approved Daily Art добавляет 42 позы из утверждённой подборки
+повседневности, 10 треков и условный визуальный play_roll.
+Запуск tools/preview-daily.cmd; предыдущий набор сохранён.
+Подробнее: reports/APPROVED_DAILY_REPORT.md.
 Путь не должен существовать. Каталог sprites и профиль не меняются.
 canonical_idle намеренно не входит в манифест: размер idle_calm
 сейчас используется для расчёта физического тела, поэтому менять его
