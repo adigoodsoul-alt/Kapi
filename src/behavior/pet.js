@@ -298,6 +298,10 @@ export class Pet {
   }
 
   think(c) {
+    // Let physics finish an airborne leg, but never continue social
+    // intentions on a support while fullscreen/quiet suppresses input.
+    if(c.quiet&&this.mode==='ground'&&['greet','pester','approachCursor','watchCursor','companionship'].includes(this.script?.name))
+      this.endScript();
     // Nothing to stand on and nothing running: she is stuck (a script died
     // mid-air, say). Drop her; the fall interrupt takes it from there.
     if (this.mode !== 'ground' && !this.script) {
@@ -319,8 +323,9 @@ export class Pet {
         this.begin(c, this.bestAction(c));
         if (!this.script) return;
       }
-      if (!this.script.gen.next().done) return;
-      if(this.script.action)this.habits.complete(this.script.name,this.script.habitBefore,this);
+      const result=this.script.gen.next();
+      if (!result.done) return;
+      if(this.script.action&&result.value!==false)this.habits.complete(this.script.name,this.script.habitBefore,this);
       this.endScript();
     }
   }

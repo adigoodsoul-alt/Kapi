@@ -328,7 +328,7 @@ export function* selfPlay(pet) {
     const dir=pet.support.x2-pet.x > pet.x-pet.support.x1 ? 1 : -1;
     const target=pet.x+dir*Math.min(100,(width(pet.support)-40)/2);
     pet.intentPhase='playMove';
-    if(!(yield* walkTo(pet,target)))return;
+    if(!(yield* walkTo(pet,target)))return false;
   }
   pet.intentPhase='playFinish';
   yield* hold(pet,'play',duration-1.5,{look:false});
@@ -435,7 +435,7 @@ export const ACTIONS = [
       const s = p.support, dist = p.rng.range(120, 600);
       let dir = p.rng.chance(0.5) ? 1 : -1;
       if (p.x + dir * dist > s.x2 || p.x + dir * dist < s.x1) dir = -dir;
-      yield* walkTo(p, p.x + dir * dist);
+      if(!(yield* walkTo(p, p.x + dir * dist)))return false;
       yield* hold(p, 'idle', p.rng.range(0.5, 2));
     },
   },
@@ -497,10 +497,10 @@ export const ACTIONS = [
       const goal = p.expedition();
       p.intentPhase = 'investigate';
       if (goal !== null) {
-        if (!(yield* climbExpedition(p, goal))) return;
-      } else if (!target || !(yield* climb(p, target))) return;
+        if (!(yield* climbExpedition(p, goal))) return false;
+      } else if (!target || !(yield* climb(p, target))) return false;
       p.intentPhase = 'survey';
-      yield* walkTo(p, (p.support.x1 + p.support.x2) / 2 + p.rng.range(-60, 60));
+      if(!(yield* walkTo(p, (p.support.x1 + p.support.x2) / 2 + p.rng.range(-60, 60))))return false;
       if (p.persona.curiosity > 0.55 && p.brain.stress < 0.35)
         yield* cueHold(p, 'sniff', 'idle', 1, {look:false});
       yield* hold(p, p.rng.chance(0.5) ? 'sit' : 'idle', p.rng.range(2, 6));
