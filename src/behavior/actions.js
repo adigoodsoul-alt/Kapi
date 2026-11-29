@@ -191,6 +191,59 @@ export function* poked(pet, wasAsleep) {
   yield* sitWatching(pet, pet.rng.range(2, 5));
 }
 
+export function* stroked(pet) {
+  pet.needs.social = Math.max(0, pet.needs.social - 0.25);
+  pet.intentPhase = 'enjoyContact';
+  // Existing calm sprite, not an invented animation or a reward loop.
+  yield* hold(pet, 'sit', pet.rng.range(2.5, 5), { look: false });
+  pet.intentPhase = 'settle';
+  yield* hold(pet, 'idle', pet.rng.range(1, 2), { faceCursor: true });
+}
+
+export function* greet(pet) {
+  pet.intentPhase = 'noticeReturn';
+  yield* hold(pet, 'idle', pet.rng.range(0.8, 1.4), { faceCursor: true });
+  const c = pet.ctx.cursor;
+  if (!c || c.dist > 900 || pet.ctx.typing || pet.ctx.idleSec >= 10) return;
+  // Stop short of the pointer, and approach only a reachable place on the
+  // same shelf. No chasing the user across the desktop.
+  const offset = Math.max(90, pet.body.w * 0.7);
+  const target = c.x - Math.sign(c.x - pet.x) * offset;
+  if (Math.abs(c.x - pet.x) > offset + 40 && Math.abs(c.y - pet.y) < 300 &&
+      target >= pet.support.x1 && target <= pet.support.x2 && pet.brain.trust > 0.45) {
+    pet.intentPhase = 'approach';
+    for (let t = 0; t < 5 && pet.mode === 'ground'; t += pet.dt) {
+      const cur = pet.ctx.cursor;
+      if (!cur || Math.abs(cur.x - c.x) > 160 || cur.speed > 500 || pet.ctx.typing || pet.ctx.idleSec >= 10) return;
+      if (stepToward(pet, target, 'walk')) break;
+      yield;
+    }
+  }
+  pet.intentPhase = 'companionship';
+  yield* sitWatching(pet, pet.rng.range(3, 6));
+}
+
+// A single committed intention, with normal physical interruptions still
+// taking precedence. A missing shelf aborts it rather than teleporting.
+export function* restRitual(pet, target) {
+  if (target === null) return;
+  const src = pet.support.src;
+  pet.intentPhase = 'findRest';
+  if (!(yield* walkTo(pet, target))) return;
+  if (pet.mode !== 'ground' || pet.support.src !== src || Math.abs(pet.x - target) > 2) return;
+  pet.intentPhase = 'settle';
+  yield* hold(pet, 'sit', pet.rng.range(5, 9));
+  pet.intentPhase = 'groom';
+  yield* hold(pet, 'groom', pet.rng.range(2.5, 4), { look: false });
+  if (pet.needs.energy < 0.38 && pet.brain.hunger < 0.8) {
+    pet.intentPhase = 'nap';
+    yield* nap(pet, pet.rng.range(25, 55), { alreadyAsleep: true });
+  } else {
+    pet.intentPhase = 'relax';
+    yield* hold(pet, 'idle', pet.rng.range(2, 5));
+  }
+}
+
 // --- the table ------------------------------------------------------------------
 
 const width = s => (s ? s.x2 - s.x1 : 0);
@@ -227,9 +280,7 @@ export const ACTIONS = [
     },
     score: p => 0.24 + 0.40 * (1 - p.needs.energy) + 0.45 * p.brain.stress,
     *run(p) {
-      const x = p.brain.favorite(p.support);
-      if (x === null || !(yield* walkTo(p, x))) return;
-      yield* hold(p, 'sit', p.rng.range(5, 15));
+      yield* restRitual(p, p.brain.favorite(p.support));
     },
   },
   {
@@ -264,10 +315,14 @@ export const ACTIONS = [
     name: 'explore', cooldown: 15,
     can: p => p.climbOptions().length > 0,
     score: p => 0.1 + 0.7 * p.needs.curiosity + 0.2 * p.needs.boredom + 0.25 * p.persona.curiosity
-      - (p.needs.energy < 0.25 ? 0.3 : 0),
+      - (p.needs.energy < 0.25 ? 0.3 : 0)
+      + (p.needs.energy > 0.35 ? 0.18 * p.persona.curiosity *
+        p.climbOptions().reduce((best, t) => Math.max(best, p.novelty.interest(t.shelf.src, p.time)), 0) : 0),
     *run(p) {
       const target = p.pickClimb();
+      p.intentPhase = 'investigate';
       if (!target || !(yield* climb(p, target))) return;
+      p.intentPhase = 'survey';
       yield* walkTo(p, (p.support.x1 + p.support.x2) / 2 + p.rng.range(-60, 60));
       yield* hold(p, p.rng.chance(0.5) ? 'sit' : 'idle', p.rng.range(2, 6));
     },

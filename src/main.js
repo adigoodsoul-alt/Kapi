@@ -175,16 +175,31 @@ function createOverlay() {
     ignoring = true;
     if (!overlay.isDestroyed()) overlay.setIgnoreMouseEvents(true);
   });
-  overlay.loadFile(path.join(root, 'src', 'overlay', 'index.html'));
-
-  overlay.once('ready-to-show', () => {
+  // ready-to-show can arrive before module scripts finish loading.
+  // Send init only after both the native window and renderer are ready.
+  let visible = false, loaded = false, initialized = false;
+  const initialize = () => {
+    if (!visible || !loaded || initialized || overlay.isDestroyed()) return;
+    initialized = true;
     overlay.showInactive();
     const layout = placeOverlay();
     overlay.webContents.send('init', {
       personality, memory, seed: selfTest ? 1 : Math.floor(Math.random() * 2 ** 32), debug,
       sprites: spritePayload(), ...layout,
     });
+    ownWindows.add(hwndOf(overlay));
+    sensors.start();
+    startCaretWatcher();
+  };
+  overlay.once('ready-to-show', () => {
+    visible = true;
+    initialize();
   });
+  overlay.webContents.once('did-finish-load', () => {
+    loaded = true;
+    initialize();
+  });
+  overlay.loadFile(path.join(root, 'src', 'overlay', 'index.html'));
 
   const relayout = () => {
     if (!overlay || overlay.isDestroyed()) return;
@@ -255,11 +270,11 @@ function openPreview() {
   });
   preview.setMenuBarVisibility(false);
   preview.webContents.on('render-process-gone', () => { previewReady = false; });
-  preview.loadFile(path.join(root, 'src', 'preview', 'index.html'));
   preview.webContents.once('did-finish-load', () => {
     ownWindows.add(hwndOf(preview));
     preview.webContents.send('sprites', spritePayload());
   });
+  preview.loadFile(path.join(root, 'src', 'preview', 'index.html'));
   preview.on('closed', () => { preview = null; });
 }
 
@@ -381,12 +396,6 @@ app.whenReady().then(() => {
       if (overlay && !overlay.isDestroyed()) overlay.webContents.send('sense', snap);
     },
   });
-  overlay.once('ready-to-show', () => {
-    ownWindows.add(hwndOf(overlay));
-    sensors.start();
-    startCaretWatcher();
-  });
-
   ipcMain.on('hit', (e, box) => {
     if (e.sender !== overlay?.webContents || !box ||
         ![box.x, box.y, box.w, box.h].every(Number.isFinite) || box.w < 0 || box.h < 0) return;

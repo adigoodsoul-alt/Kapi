@@ -7,8 +7,10 @@
 import { makeRng } from './rng.js';
 import { alertness, isNight } from './rhythm.js';
 import { initialNeeds, updateNeeds } from './needs.js';
-import { ACTIONS, fall, dragged, scared, poked, nap } from './actions.js';
+import { ACTIONS, fall, dragged, scared, poked, nap, stroked, greet } from './actions.js';
 import { Brain } from './brain.js';
+import { StrokeGesture, Presence } from './interaction.js';
+import { Novelty } from './novelty.js';
 
 export const GRAVITY = 2600;
 const MAX_FALL_SPEED = 2400;
@@ -20,7 +22,7 @@ const JUMP_RUN = 560;
 const JUMP_VX = 900;
 
 // Interrupt priorities; ordinary actions run at 0.
-const PRIORITY = { dragged: 100, fall: 90, scared: 50, poked: 40, nightSleep: 30 };
+const PRIORITY = { dragged: 100, fall: 90, scared: 50, poked: 40, stroked: 35, nightSleep: 30, greet: 10 };
 
 export class Pet {
   constructor({ personality, memory, seed, body = { w: 180, h: 100 }, oneShot = {} } = {}) {
@@ -30,6 +32,10 @@ export class Pet {
     this.oneShot = { wake: 0.8, land: 0.35, ...oneShot };
     this.needs = initialNeeds(this.rng);
     this.brain = new Brain(memory);
+    this.stroke = new StrokeGesture();
+    this.presence = new Presence();
+    this.novelty = new Novelty();
+    this.intentPhase = null;
 
     this.x = 0; this.y = 0; this.prevX = 0; this.prevY = 0;
     this.vx = 0; this.vy = 0; this.facing = 1;
@@ -81,6 +87,7 @@ export class Pet {
     this.supportOx = shelf.ox;
     this.vx = this.vy = 0;
     if (shelf.src !== this.shelfSrc) {
+      this.novelty.visit(shelf.src);
       this.shelfSrc = shelf.src;
       this.shelfSince = this.time;
       this.visited = [shelf.src, ...this.visited.filter(s => s !== shelf.src)].slice(0, 6);
@@ -107,8 +114,11 @@ export class Pet {
 
     const c = (this.ctx = this.context(input));
     this.followSupport(world);
+    this.novelty.observe(world.shelves, this.time);
     this.senseCursor(c, dt);
     this.brain.tick(this, dt);
+    this.presence.sample(c.idleSec, this.time);
+    c.stroke = this.stroke.sample(this, c);
     updateNeeds(this.needs, {
       state: this.state, asleep: this.asleep, persona: this.persona, alert: c.alert,
       cursorNear: this.time - this.lastCursorNear < 0.5,
@@ -137,6 +147,7 @@ export class Pet {
       idleSec: input.idleSec ?? 0, cursor, grab: input.grab || null,
       poke: !!input.poke, click: input.click || null,
       typing: input.typing || null, hovered: !!input.hovered,
+      pointerDown: !!input.pointerDown || !!cursor?.buttons,
     };
   }
 
@@ -209,6 +220,20 @@ export class Pet {
     if (c.night && c.idleSec > 600 && pri < PRIORITY.nightSleep && this.time - this.wokeAt > 60) {
       const alreadyAsleep = this.asleep;
       this.start('nightSleep', nap(this, 0, { untilUserBack: true, alreadyAsleep }), PRIORITY.nightSleep);
+      return;
+    }
+    if (c.stroke && !this.asleep && pri < PRIORITY.stroked && !c.pointerDown && !c.grab) {
+      this.brain.contact('pat');
+      return this.start('stroked', stroked(this), PRIORITY.stroked);
+    }
+    // A greeting is an invitation, not an obligation. Never interrupt sleep,
+    // a committed ordinary action, or any physical/emotional interrupt.
+    if (this.presence.ready(this.time) && !this.asleep && !c.pointerDown &&
+        c.idleSec < 3 && !c.typing && c.cursor && c.cursor.dist < 900 &&
+        c.cursor.speed < 400 && this.brain.stress < 0.35 &&
+        this.needs.energy > 0.3 && (pri < 0 || (pri === 0 && this.script?.action?.interruptible))) {
+      this.presence.consume(this.time);
+      return this.start('greet', greet(this), PRIORITY.greet);
     }
   }
 
@@ -218,6 +243,7 @@ export class Pet {
     this.airborne = false; // whatever interrupted the jump now owns the flight
     if (this.mode === 'climb' && name !== 'dragged') this.startFalling();
     this.script = { name, gen, priority, action, score };
+    this.intentPhase = null;
   }
 
   endScript() {
@@ -225,6 +251,7 @@ export class Pet {
     if (!s) return;
     if (s.action) this.cooldowns[s.action.name] = this.time + s.action.cooldown;
     this.script = null;
+    this.intentPhase = null;
   }
 
   bestAction(c) {
@@ -382,6 +409,7 @@ export class Pet {
     const weights = opts.map(t =>
       (t.shelf.kind === 'icon' ? 1.5 + this.persona.curiosity : 1)
       * (this.visited.includes(t.shelf.src) ? 0.3 : 1)
+      * (1 + 2 * this.persona.curiosity * this.novelty.interest(t.shelf.src, this.time))
       / (1 + t.dist / 600) / (1 + t.rise / 500));
     let r = this.rng.next() * weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < opts.length; i++) if ((r -= weights[i]) <= 0) return opts[i];

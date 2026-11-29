@@ -130,18 +130,19 @@ export class Sensors {
     const buttons = (GetAsyncKeyState(VK_LBUTTON) & 0x8000 ? 1 : 0) | (GetAsyncKeyState(VK_RBUTTON) & 0x8000 ? 2 : 0);
     this.onButtons(!!(buttons & 1), now);
     const pressed = buttons & ~this.buttons;
+    const changedButtons = buttons !== this.buttons;
     this.buttons = buttons;
 
     const idle = idleSeconds();
     const d = new Date();
     const hour = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
     // Nothing new to say: do not wake the overlay at all.
-    const still = !moved && !pressed && Math.abs(c.vx) < 1 && Math.abs(c.vy) < 1 && this.sentIdle !== undefined
+    const still = !moved && !changedButtons && Math.abs(c.vx) < 1 && Math.abs(c.vy) < 1 && this.sentIdle !== undefined
       && Math.abs(idle - this.sentIdle) < 1 && Math.abs(hour - this.sentHour) < 1 / 120;
     if (still) return;
     this.sentIdle = idle;
     this.sentHour = hour;
-    this.onUpdate({ cursor: { ...c }, idleSec: idle, hour, click: pressed ? { x: p.x, y: p.y } : null });
+    this.onUpdate({ cursor: { ...c, buttons }, idleSec: idle, hour, click: pressed ? { x: p.x, y: p.y } : null });
   }
 
   pollWindows() {

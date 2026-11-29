@@ -109,7 +109,7 @@ api.onSense(s => {
 function step(dt) {
   pet.step(dt, {
     world, hour: sense.hour, idleSec: sense.idleSec, cursor: sense.cursor,
-    grab, poke, click, typing, hovered,
+    grab, poke, click, typing, hovered, pointerDown: !!press,
   });
   poke = false;
   click = null;
@@ -131,6 +131,7 @@ function reportFailure(where, err) {
   }
   if (!pet) return;
   pet.script = null;
+  pet.intentPhase = null;
   pet.airborne = false;
   if (pet.mode !== 'ground') pet.startFalling();
 }
