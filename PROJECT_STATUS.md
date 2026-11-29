@@ -64,6 +64,9 @@ Kapi 2.0 audit: 192 ч исходной модели + 16 ч контрольн�
 Behavior 3.0: первый пакет, 192 модельных часа сравнения, 129/129 тестов.
 Меньше самостоятельных jump, ночное насыщение и независимое обучение
 местам отдыха. См. docs/reports/BEHAVIOR_3_REPORT.md.
+Behavior 3.1: ночной ритуал, длительное наблюдение, редкие реакции;
+192 ч парного сравнения на двух seed, 134/134 тестов.
+См. docs/reports/BEHAVIOR_31_REPORT.md.
 Performance и Release не начаты.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,

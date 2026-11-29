@@ -168,11 +168,12 @@ export function* nap(pet, secs, { untilUserBack = false, alreadyAsleep = false }
       yield* hold(pet, 'sit', duration - 1);
     } else yield* hold(pet, 'sit', duration);
   }
+  for (;;) {
   const sleepStarted = pet.time;
   pet.asleep = true;
   pet.setState('sleep');
   for (let t = 0; ; t += pet.dt) {
-    if (untilUserBack ? t > 5 && pet.ctx.idleSec < 3 : t >= secs) break;
+    if (untilUserBack ? !pet.ctx.night || (t > 5 && pet.ctx.idleSec < 3) : t >= secs) break;
     if (t >= 20 && pet.brain.hunger >= 0.78) break;
     if (!untilUserBack && t > 20 && pet.needs.energy >= 1 && !pet.ctx.night) break;
     yield;
@@ -184,7 +185,14 @@ export function* nap(pet, secs, { untilUserBack = false, alreadyAsleep = false }
   yield* hold(pet, 'groom', pet.rng.range(2.5, 4), { look: false });
   if (slept >= 20 && pet.needs.energy > 0.35 && pet.brain.stress < 0.4)
     yield* cueHold(pet, 'stretch', 'idle', 1, {look:false});
-  if (untilUserBack && pet.brain.hunger >= 0.78) yield* meal(pet);
+  if (!untilUserBack || pet.brain.hunger < 0.78) break;
+  pet.intentPhase = 'nightSnack';
+  yield* meal(pet);
+  if (!pet.ctx.night || pet.ctx.idleSec <= 600 || pet.brain.hunger >= 0.25) break;
+  pet.intentPhase = 'nightSettle';
+  yield* hold(pet, 'sit', 2, {look:false});
+  if (!pet.ctx.night || pet.ctx.idleSec <= 600) break;
+  }
 }
 
 // --- interrupts ---------------------------------------------------------------
@@ -488,7 +496,7 @@ export const ACTIONS = [
     },
   },
   {
-    name: 'explore', cooldown: 15,
+    name: 'explore', cooldown: 60,
     can: p => p.climbOptions().length > 0,
     score: p => 0.1 + 0.7 * p.needs.curiosity + 0.2 * p.needs.boredom + 0.25 * p.persona.curiosity
       - (p.needs.energy < 0.25 ? 0.3 : 0)
@@ -505,7 +513,18 @@ export const ACTIONS = [
       if(!(yield* walkTo(p, (p.support.x1 + p.support.x2) / 2 + p.rng.range(-60, 60))))return false;
       if (p.persona.curiosity > 0.55 && p.brain.stress < 0.35)
         yield* cueHold(p, 'sniff', 'idle', 1, {look:false});
-      yield* hold(p, p.rng.chance(0.5) ? 'sit' : 'idle', p.rng.range(2, 6));
+      const src=p.support.src;
+      const stable=p.safeRest();
+      const duration=stable?p.rng.range(12,24):p.rng.range(2,6);
+      p.intentPhase='lookout';
+      p.setState('sit');
+      for(let t=0;t<duration;t+=p.dt){
+        if(p.mode!=='ground'||p.support.src!==src)return false;
+        if((stable&&!p.safeRest())||p.brain.hunger>.75||p.brain.stress>.45)break;
+        p.needs.curiosity=Math.max(0,p.needs.curiosity-.012*p.dt);
+        p.attend(false);
+        yield;
+      }
     },
   },
   {
@@ -536,7 +555,7 @@ export const ACTIONS = [
     name: 'descend', cooldown: 8,
     can: p => !!p.support && p.support.kind !== 'floor' && p.dropOptions().length > 0,
     // The floor is home: the longer she stays up, the more she wants down.
-    score: p => 0.25 + Math.min((p.time - p.shelfSince) / 45, 0.9) + 0.25 * p.needs.boredom
+    score: p => 0.25 + Math.min((p.time - p.shelfSince) / (p.safeRest()?150:45), 0.9) + 0.25 * p.needs.boredom
       + (!p.safeRest() ? 0.35 * Math.max(0, 0.65 - p.needs.energy) : 0),
     *run(p) {
       // Step off the edge with a hop rather than walking into thin air.

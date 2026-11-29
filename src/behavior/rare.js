@@ -52,8 +52,9 @@ export class RareEvents {
     const name=choices.find((_,i)=>(roll-=weights[i])<0)??choices.at(-1);
     this.active={name,serial:p.stateSerial,src:p.support?.src,started:p.time,until:p.time+DURATIONS[name],
       before:p.habits?.measure(name,p)};
-    this.cooldowns[name]=p.time+(['mandarin','bath','butterfly'].includes(name)?1200:600);
-    this.next=p.time+this.rng.range(180,420);
+    this.cooldowns[name]=p.time+(name==='dream'?1800:
+      ['mandarin','bath','butterfly'].includes(name)?1800:900);
+    this.next=p.time+this.rng.range(300,900);
   }
   get cue(){return this.active?'rare_'+this.active.name:null;}
 }

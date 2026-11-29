@@ -14,9 +14,16 @@ const profiles={
 const hours=Number(process.argv[2]??48);
 if(!Number.isInteger(hours)||hours<1||hours>72)throw Error('hours must be 1–72');
 const controlled=process.argv.includes('--controlled');
+const seedArg=process.argv.find(a=>a.startsWith('--seed='));
+const controlledSeed=Number(seedArg?.split('=')[1]??42);
+const startHour=Number(process.argv.find(a=>a.startsWith('--hour='))?.split('=')[1]??7);
+if(!Number.isInteger(controlledSeed)||controlledSeed<1||controlledSeed>2147483647||
+  !Number.isFinite(startHour)||startHour<0||startHour>=24)throw Error('invalid seed/hour');
+const tag=process.argv.find(a=>a.startsWith('--tag='))?.split('=')[1];
+if(tag&&!/^[a-zA-Z0-9-]+$/.test(tag))throw Error('invalid tag');
 const results=[];
 for(const [index,[name,personality]] of Object.entries(profiles).entries()){
-  const seed=controlled?42:41+index;
+  const seed=controlled?controlledSeed:41+index;
   const mons=layouts(4)[controlled?0:index],rng=makeRng(seed);
   const icons=iconGrid(mons[0]);
   const {pet,world}=makeScene(mons,{seed,personality,icons,windows:randomWindows(rng,mons,3)});
@@ -28,7 +35,7 @@ for(const [index,[name,personality]] of Object.entries(profiles).entries()){
   let meals=0,previousState='',lastState='',stateRun=0,longest={};
   const start=performance.now(),cpu=process.cpuUsage();
   for(let i=0;i<hours*3600*60;i++){
-    const t=i*DT,hour=(7+t/3600)%24,daytime=hour>=7&&hour<23;
+    const t=i*DT,hour=(startHour+t/3600)%24,daytime=hour>=7&&hour<23;
     const quiet=daytime&&Math.floor(t/600)%6===2;
     if(i%1800===0)world.update({monitors:mons,overlay:union(mons),icons,windows:randomWindows(rng,mons,3)});
     const input=daytime?user(t,controlled?{x:700,y:1032}:pet,DT):{idleSec:3600,cursor:null};
@@ -59,7 +66,7 @@ for(const [index,[name,personality]] of Object.entries(profiles).entries()){
   }
   const wallMs=performance.now()-start,usage=process.cpuUsage(cpu);
   const pct=o=>Object.fromEntries(Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,+(100*v/(hours*3600*60)).toFixed(2)]));
-  const result={name,seed,hours,controlled,states:pct(states),actions:pct(actions),starts,rare,phases,meals,
+  const result={name,seed,hours,startHour,controlled,states:pct(states),actions:pct(actions),starts,rare,phases,meals,
     longestSec:Object.fromEntries(Object.entries(longest).map(([k,v])=>[k,+(v*DT).toFixed(2)])),
     maxOffSec:maxOff*DT,maxStuckSec:maxStuck*DT,hungerHighPct:100*hungerHigh/(hours*3600*60),
     awakeHighHungerPct:100*awakeHighHunger/(hours*3600*60),energyLowPct:100*energyLow/(hours*3600*60),
@@ -70,4 +77,4 @@ for(const [index,[name,personality]] of Object.entries(profiles).entries()){
   console.log(JSON.stringify(result));
 }
 fs.mkdirSync('dist',{recursive:true});
-fs.writeFileSync(path.join('dist',controlled?'life-audit-controlled.json':'life-audit.json'),JSON.stringify(results,null,2));
+fs.writeFileSync(path.join('dist',tag?tag+'.json':controlled?'life-audit-controlled.json':'life-audit.json'),JSON.stringify(results,null,2));

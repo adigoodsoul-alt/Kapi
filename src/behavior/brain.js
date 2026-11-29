@@ -86,7 +86,8 @@ export class Brain {
       this.hunger = clamp(this.hunger - dt * 0.095);
       this.joy = clamp(this.joy + dt * 0.012);
     } else {
-      this.hunger = clamp(this.hunger + dt * (pet.asleep ? 0.00012 : 0.00045));
+      this.hunger = clamp(this.hunger + dt * (pet.asleep
+        ? (pet.script?.name==='nightSleep' ? 0.00006 : 0.00012) : 0.00045));
     }
     // Attention has a budget, not an endless demand. Ordinary contact and
     // autonomous play still work when the user is busy.
