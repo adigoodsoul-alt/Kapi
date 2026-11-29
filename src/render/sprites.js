@@ -6,13 +6,14 @@ export class SpriteBank {
     this.set = null;
     this.images = new Map(); // file -> HTMLImageElement
     this.boxes = new Map();  // file -> [{x,y,w,h} per frame]
+    this.generation = 0;
   }
 
   async apply(set, baseUrl, version) {
+    const generation = ++this.generation;
     const images = new Map();
-    await Promise.all(Object.values(set.animations)
-      .filter(a => a.file && !images.has(a.file))
-      .map(async a => {
+    const unique = new Map(Object.values(set.animations).filter(a => a.file).map(a => [a.file, a]));
+    await Promise.all([...unique.values()].map(async a => {
         images.set(a.file, null);
         const img = new Image();
         img.src = `${baseUrl}/${encodeURIComponent(a.file)}?v=${version}`;
@@ -23,10 +24,12 @@ export class SpriteBank {
           images.set(a.file, null); // reported by the loader already
         }
       }));
+    if (generation !== this.generation) return false;
     this.images = images;
     this.boxes = new Map();
     this.set = set;
     for (const a of Object.values(set.animations)) if (a.file) this.measure(a);
+    return true;
   }
 
   image(anim) {

@@ -7,14 +7,18 @@ import { SpriteBank } from '../render/sprites.js';
 const bank = new SpriteBank();
 const cards = [];
 let set = null;
+let frameRequest = null;
+let reportedReady = false;
 
 window.kapi.onSprites(async payload => {
+  if (!await bank.apply(payload.set, payload.baseUrl, payload.version)) return;
   set = payload.set;
-  await bank.apply(set, payload.baseUrl, payload.version);
   build();
 });
 
 function build() {
+  if (frameRequest !== null) cancelAnimationFrame(frameRequest);
+  frameRequest = null;
   const grid = document.getElementById('grid');
   grid.innerHTML = '';
   cards.length = 0;
@@ -45,12 +49,20 @@ function build() {
 
     const meta = document.createElement('div');
     meta.className = 'meta';
+    const tag = value => {
+      const el = document.createElement('span');
+      el.className = 'tag';
+      el.textContent = value;
+      meta.append(el);
+    };
     if (a.variants) {
-      meta.innerHTML = `<span class="tag">группа</span> варианты: ${a.variants.map(v => `${v.name}${v.weight !== 1 ? ` ×${v.weight}` : ''}`).join(', ')}`;
+      tag('группа');
+      meta.append(' варианты: ' + a.variants.map(v => `${v.name}${v.weight !== 1 ? ` ×${v.weight}` : ''}`).join(', '));
     } else {
-      meta.innerHTML = `<span class="tag">${a.frames} кадр.</span><span class="tag">${a.fps} fps</span>`
-        + `<span class="tag">${a.loop ? 'цикл' : a.next ? '→ ' + a.next : 'до конца'}</span>`
-        + `<br>${a.file} — ${a.frameW}×${a.frameH}`;
+      tag(`${a.frames} кадр.`);
+      tag(`${a.fps} fps`);
+      tag(a.loop ? 'цикл' : a.next ? '→ ' + a.next : 'до конца');
+      meta.append(document.createElement('br'), `${a.file} — ${a.frameW}×${a.frameH}`);
     }
     const title = document.createElement('div');
     title.className = 'name';
@@ -65,7 +77,8 @@ function build() {
   }
 
   showProblems();
-  if (cards.length) requestAnimationFrame(tick);
+  last = performance.now();
+  if (cards.length) frameRequest = requestAnimationFrame(tick);
 }
 
 function biggestVariant(group) {
@@ -100,7 +113,11 @@ function tick(now) {
     ctx.drawImage(img, view.frame * a.frameW, 0, a.frameW, a.frameH,
       Math.round((card.canvas.width - w) / 2), card.canvas.height - h, w, h);
   }
-  requestAnimationFrame(tick);
+  if (!reportedReady && cards.length) {
+    reportedReady = true;
+    window.kapi.ready();
+  }
+  frameRequest = requestAnimationFrame(tick);
 }
 
 function showProblems() {
@@ -114,7 +131,12 @@ function showProblems() {
   for (const p of [...set.problems].sort((a, b) => order[a.level] - order[b.level])) {
     const el = document.createElement('div');
     el.className = `problem ${p.level}`;
-    el.innerHTML = `${p.anim ? `<b>${p.anim}</b>` : ''}${p.msg}`;
+    if (p.anim) {
+      const name = document.createElement('b');
+      name.textContent = p.anim;
+      el.append(name);
+    }
+    el.append(p.msg);
     box.append(el);
   }
 }

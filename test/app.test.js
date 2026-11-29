@@ -14,11 +14,13 @@ const root = path.resolve('.');
 // Our own failures, as opposed to Chromium's usual chatter about GPU caches.
 const CRASH = /Uncaught|TypeError|ReferenceError|SyntaxError|Unhandled|not a function|cannot read/i;
 
-function runApp(spritesDir, seconds = 4) {
+function runApp(spritesDir, seconds = 4, preview = false) {
   return new Promise((resolve, reject) => {
     const env = { ...process.env, KAPI_SPRITES: spritesDir, KAPI_SELFTEST: String(seconds) };
     // Some terminals export this; it would run Electron as plain Node.
     delete env.ELECTRON_RUN_AS_NODE;
+    if (preview) env.KAPI_PREVIEW = '1';
+    else delete env.KAPI_PREVIEW;
     // Own profile: do not touch the real personality, and do not fight a
     // running copy of the pet over the browser cache directory.
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kapi-profile-'));
@@ -39,6 +41,7 @@ test('starts with an empty sprite folder', { timeout: 90_000 }, async () => {
   assert.equal(code, 0);
   assert.match(out, /нет файла/, 'the missing manifest was not reported');
   assert.doesNotMatch(err, CRASH, err);
+  assert.doesNotMatch(out, /сбой в/i, out);
 });
 
 test('starts with a manifest full of mistakes', { timeout: 90_000 }, async () => {
@@ -59,4 +62,14 @@ test('starts with a manifest full of mistakes', { timeout: 90_000 }, async () =>
   assert.equal(code, 0);
   assert.match(out, /ОШИБКА/);
   assert.doesNotMatch(err, CRASH, err);
+  assert.doesNotMatch(out, /сбой в/i, out);
+});
+
+test('starts with the real sprites and opens the animation preview', { timeout: 90000 }, async () => {
+  const { code, out, err } = await runApp(path.join(root, 'sprites'), 5, true);
+  assert.match(out, /selftest ok/, `app did not reach the end\n${out}\n${err}`);
+  assert.equal(code, 0);
+  assert.match(out, /спрайты: всё в порядке/);
+  assert.doesNotMatch(err, CRASH, err);
+  assert.doesNotMatch(out, /сбой в/i, out);
 });

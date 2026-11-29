@@ -56,8 +56,9 @@ export function idleSeconds() {
 }
 
 export class Sensors {
-  constructor({ onUpdate, log = console.log, skipWindows = new Set(), iconMode = null }) {
+  constructor({ onUpdate, onButtons = () => {}, log = console.log, skipWindows = new Set(), iconMode = null }) {
     this.onUpdate = onUpdate;
+    this.onButtons = onButtons;
     this.log = log;
     this.skip = skipWindows;
     this.icons = new DesktopIcons(log, iconMode);
@@ -127,6 +128,7 @@ export class Sensors {
 
     // Mouse buttons only, so a click near the pet can startle her.
     const buttons = (GetAsyncKeyState(VK_LBUTTON) & 0x8000 ? 1 : 0) | (GetAsyncKeyState(VK_RBUTTON) & 0x8000 ? 2 : 0);
+    this.onButtons(!!(buttons & 1), now);
     const pressed = buttons & ~this.buttons;
     this.buttons = buttons;
 

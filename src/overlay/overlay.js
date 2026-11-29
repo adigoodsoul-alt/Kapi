@@ -24,6 +24,7 @@ let sense = { cursor: null, idleSec: 0, hour: new Date().getHours(), click: null
 let windows = [], icons = [], typing = null;
 let press = null, grab = null, poke = false, click = null, hovered = false;
 let hitBox = null, lastKey = '', lastT = 0, lastRate = null;
+let reportedReady = false;
 
 const dpr = () => window.devicePixelRatio || 1;
 const toWorld = e => ({ x: layout.overlay.x + e.clientX * dpr(), y: layout.overlay.y + e.clientY * dpr() });
@@ -36,6 +37,7 @@ function applyLayout(next) {
   c.style.width = `${innerWidth}px`;
   c.style.height = `${innerHeight}px`;
   rebuildWorld();
+  lastKey = '';
 }
 
 function rebuildWorld() {
@@ -47,7 +49,8 @@ function rebuildWorld() {
 
 // Frame size of the sprites decides how big the body is in the simulation.
 function applySprites({ set, baseUrl, version }) {
-  return bank.apply(set, baseUrl, version).then(() => {
+  return bank.apply(set, baseUrl, version).then(applied => {
+    if (!applied) return;
     animator.apply(set);
     scale = set.scale * Math.max(1, Math.round(dpr()));
     const size = bank.bodySize(scale);
@@ -69,6 +72,12 @@ function applySprites({ set, baseUrl, version }) {
     pet.oneShot.land = secs('land') ?? 0.35;
     rebuildWorld();
     lastKey = '';
+    if (!loop) {
+      pet.spawn(world);
+      loop = new FixedLoop(step);
+      lastT = performance.now();
+      requestAnimationFrame(frame);
+    }
   });
 }
 
@@ -77,17 +86,13 @@ api.onInit(init => {
   pet = new Pet({ personality: init.personality, body: { w: 180, h: 100 } });
   debug = init.debug;
   applyLayout({ monitors: init.monitors, overlay: init.overlay });
-  applySprites(init.sprites).then(() => {
-    pet.spawn(world);
-    loop = new FixedLoop(step);
-    lastT = performance.now();
-    requestAnimationFrame(frame);
-  });
+  applySprites(init.sprites);
 });
 
 api.onSprites(s => { if (pet) applySprites(s); });
 api.onLayout(l => { if (pet) applyLayout(l); });
 api.onDebug(on => { debug = on; renderer.clearAll(); lastKey = ''; });
+api.onCancelCapture(() => { press = null; grab = null; });
 
 api.onSense(s => {
   if (s.cursor) sense.cursor = s.cursor;
@@ -154,6 +159,10 @@ function tick() {
     lastKey = key;
     if (debug) { renderer.clearAll(); renderer.drawWorld(world); } else renderer.clear();
     const box = renderer.drawPet(view, x, y, pet.facing, scale, bank);
+    if (!reportedReady) {
+      reportedReady = true;
+      api.ready();
+    }
     // The main process only needs the box to know when the cursor is on her.
     if (!hitBox || Math.abs(box.x - hitBox.x) > 3 || Math.abs(box.y - hitBox.y) > 3
       || box.w !== hitBox.w || box.h !== hitBox.h) {

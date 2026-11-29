@@ -22,7 +22,8 @@
 
 ```
 npm start                  запустить из исходников
-npm test                   28 тестов, около минуты
+npm test                   полный набор тестов
+tools\test-offline.cmd     тот же набор через локальный Electron на Windows
 npm run dist               собрать установщик в dist/
 node tools/import-sheet.js ...   импорт раскадровки в спрайт
 node tools/palette.js --apply    свести палитру всех листов

@@ -13,8 +13,10 @@ import { fileURLToPath } from 'node:url';
 
 import { loadSprites, formatProblems } from './render/manifest.js';
 import { STATES } from './behavior/states.js';
-import { rollPersonality } from './behavior/personality.js';
+import { repairPersonality } from './behavior/personality.js';
 import { Sensors, readMonitorList } from './sense/sensors.js';
+import { CaretWatchdog } from './sense/caret-watchdog.js';
+import { MouseCapture } from './sense/mouse-capture.js';
 import { GetWindowRect, GetAsyncKeyState } from './sense/win32.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,8 +28,10 @@ const selfTest = Number(process.env.KAPI_SELFTEST || 0);
 let overlay = null, preview = null, tray = null, sensors = null, spriteWatcher = null;
 const ownWindows = new Set(); // our own windows are not shelves
 let sprites = null, version = 0, personality = null;
-let debug = !!process.env.KAPI_DEBUG, hitBox = null, lastCursor = null, capturing = false, ignoring = true;
-let watcher = null, watchTyping = !process.env.KAPI_NO_UIA, quitting = false, hovering = false;
+let debug = !!process.env.KAPI_DEBUG, hitBox = null, lastCursor = null, ignoring = true;
+const capture = new MouseCapture();
+let watcher = null, watcherTimer = null, watchTyping = !process.env.KAPI_NO_UIA, hovering = false;
+let overlayReady = false, previewReady = false;
 
 // --- installed copy ----------------------------------------------------------
 
@@ -70,11 +74,12 @@ function setupAutostart() {
 
 function loadPersonality() {
   const file = path.join(app.getPath('userData'), 'personality.json');
+  let saved;
   try {
-    const p = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (typeof p.shyness === 'number') return p;
+    saved = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch { /* first run */ }
-  const fresh = rollPersonality();
+  const { personality: fresh, repaired } = repairPersonality(saved);
+  if (!repaired) return fresh;
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(fresh, null, 2));
@@ -161,6 +166,13 @@ function createOverlay() {
   });
   overlay.setAlwaysOnTop(true, 'screen-saver');
   overlay.setIgnoreMouseEvents(true);
+  overlay.webContents.on('render-process-gone', () => {
+    capture.set(false);
+    hitBox = null;
+    overlayReady = false;
+    ignoring = true;
+    if (!overlay.isDestroyed()) overlay.setIgnoreMouseEvents(true);
+  });
   overlay.loadFile(path.join(root, 'src', 'overlay', 'index.html'));
 
   overlay.once('ready-to-show', () => {
@@ -196,7 +208,7 @@ function updateMousePass(cursor = lastCursor) {
     hovering = over;
     overlay.webContents.send('sense', { hover: over }); // she notices the hand
   }
-  const ignore = !(over || capturing);
+  const ignore = !(over || capture.active);
   if (ignore === ignoring) return;
   ignoring = ignore;
   overlay.setIgnoreMouseEvents(ignore);
@@ -210,33 +222,30 @@ function updateMousePass(cursor = lastCursor) {
 // application and can be slow, so they live in their own process: if it
 // wedges, the pet does not notice.
 function startCaretWatcher() {
-  if (watcher || !watchTyping) return;
-  watcher = fork(path.join(root, 'src', 'sense', 'uia-caret.js'), [], {
-    execPath: process.execPath,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+  if (!watchTyping) return;
+  watcher ??= new CaretWatchdog({
+    spawn: () => fork(path.join(root, 'src', 'sense', 'uia-caret.js'), [], {
+      execPath: process.execPath,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    }),
+    onSpot: spot => sensors?.setUiaSpot(spot),
   });
-  watcher.on('message', msg => {
-    if (msg && msg.error) return console.log(`наблюдатель за набором: ${msg.error}`);
-    sensors?.setUiaSpot((msg && msg.spot) || null);
-  });
-  watcher.on('error', e => console.log(`наблюдатель за набором: ${e.message}`));
-  watcher.on('exit', () => {
-    watcher = null;
-    if (watchTyping && !quitting) setTimeout(startCaretWatcher, 5000);
-  });
+  watcher.setEnabled(true);
+  watcherTimer ??= setInterval(() => watcher.tick(), 1000);
 }
 
 function stopCaretWatcher() {
-  watcher?.kill();
-  watcher = null;
-  sensors?.setUiaSpot(null);
+  clearInterval(watcherTimer);
+  watcherTimer = null;
+  watcher?.setEnabled(false);
 }
 
 // --- preview ----------------------------------------------------------------
 
 function openPreview() {
   if (preview && !preview.isDestroyed()) { preview.focus(); return; }
+  previewReady = false;
   preview = new BrowserWindow({
     width: 1100, height: 760, title: 'Kapi — анимации',
     backgroundColor: '#14171c',
@@ -357,6 +366,11 @@ app.whenReady().then(() => {
   sensors = new Sensors({
     skipWindows: ownWindows,
     iconMode: process.env.KAPI_ICONS || null,
+    onButtons: (leftDown, now) => {
+      if (!capture.sample(leftDown, now)) return;
+      if (overlay && !overlay.isDestroyed()) overlay.webContents.send('cancel-capture');
+      updateMousePass();
+    },
     onUpdate: snap => {
       if (snap.cursor) updateMousePass(snap.cursor);
       if (overlay && !overlay.isDestroyed()) overlay.webContents.send('sense', snap);
@@ -368,21 +382,34 @@ app.whenReady().then(() => {
     startCaretWatcher();
   });
 
-  ipcMain.on('hit', (_e, box) => {
+  ipcMain.on('hit', (e, box) => {
+    if (e.sender !== overlay?.webContents || !box ||
+        ![box.x, box.y, box.w, box.h].every(Number.isFinite) || box.w < 0 || box.h < 0) return;
     if (debug && (!hitBox || Math.abs(box.x - hitBox.x) > 40)) console.log(`рамка капибары: ${box.x},${box.y} ${box.w}x${box.h}`);
     hitBox = box;
     updateMousePass();
   });
-  ipcMain.on('capture', (_e, on) => { capturing = on; });
+  ipcMain.on('capture', (e, on) => {
+    if (e.sender !== overlay?.webContents || typeof on !== 'boolean') return;
+    capture.set(on);
+    updateMousePass();
+  });
   ipcMain.on('rate', (_e, rate) => sensors?.setRate(rate));
   ipcMain.on('log', (_e, msg) => console.log(String(msg).slice(0, 2000)));
+  ipcMain.on('ready', e => {
+    if (e.sender === overlay?.webContents) overlayReady = true;
+    if (e.sender === preview?.webContents) previewReady = true;
+  });
 
-  if (selfTest) setTimeout(() => { console.log('selftest ok'); app.quit(); }, selfTest * 1000);
+  if (selfTest) setTimeout(() => {
+    if (overlayReady && (!process.env.KAPI_PREVIEW || previewReady)) console.log('selftest ok');
+    else console.error('selftest failed: overlay or requested preview never rendered a frame');
+    app.quit();
+  }, selfTest * 1000);
 });
 
 app.on('window-all-closed', () => { /* the tray keeps her alive */ });
 app.on('before-quit', () => {
-  quitting = true;
   sensors?.stop();
   spriteWatcher?.close();
   stopCaretWatcher();
