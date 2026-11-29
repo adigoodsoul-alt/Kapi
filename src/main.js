@@ -34,6 +34,7 @@ let debug = !!process.env.KAPI_DEBUG, hitBox = null, lastCursor = null, ignoring
 const capture = new MouseCapture();
 let watcher = null, watcherTimer = null, watchTyping = !process.env.KAPI_NO_UIA, hovering = false;
 let overlayReady = false, previewReady = false;
+let quiet = false;
 
 // --- installed copy ----------------------------------------------------------
 
@@ -212,6 +213,10 @@ function createOverlay() {
 // the cursor moves and when she moves, so a still cursor she walked away
 // from stops holding the mouse.
 function updateMousePass(cursor = lastCursor) {
+  if (quiet) {
+    if (cursor) lastCursor = cursor;
+    return;
+  }
   if (!cursor) return;
   lastCursor = cursor;
   // Her box breathes with the animation by a pixel or two. Without some
@@ -230,6 +235,24 @@ function updateMousePass(cursor = lastCursor) {
   ignoring = ignore;
   overlay.setIgnoreMouseEvents(ignore);
   if (debug) console.log(`мышь: ${ignore ? 'сквозь' : 'ловим'} (курсор ${cursor.x},${cursor.y}, рамка ${hitBox ? `${hitBox.x},${hitBox.y} ${hitBox.w}x${hitBox.h}` : 'нет'})`);
+}
+
+function setQuiet(next) {
+  if (quiet === next || !overlay || overlay.isDestroyed()) return;
+  quiet = next;
+  capture.set(false);
+  hitBox = null;
+  hovering = false;
+  ignoring = true;
+  overlay.setIgnoreMouseEvents(true);
+  overlay.webContents.send('cancel-capture');
+  overlay.webContents.send('sense', { quiet, hover: false });
+  if (quiet) {
+    // Keep the simulation alive, but do not paint over a game or film.
+    // Smoke tests use an isolated profile and must render a frame even
+    // if the host happens to have a fullscreen foreground application.
+    if (!selfTest) overlay.hide();
+  } else if (!selfTest) overlay.showInactive();
 }
 
 // --- where the user is typing ------------------------------------------------
@@ -392,19 +415,20 @@ app.whenReady().then(() => {
       updateMousePass();
     },
     onUpdate: snap => {
+      if (typeof snap.quiet === 'boolean') setQuiet(snap.quiet);
       if (snap.cursor) updateMousePass(snap.cursor);
       if (overlay && !overlay.isDestroyed()) overlay.webContents.send('sense', snap);
     },
   });
   ipcMain.on('hit', (e, box) => {
-    if (e.sender !== overlay?.webContents || !box ||
+    if (quiet || e.sender !== overlay?.webContents || !box ||
         ![box.x, box.y, box.w, box.h].every(Number.isFinite) || box.w < 0 || box.h < 0) return;
     if (debug && (!hitBox || Math.abs(box.x - hitBox.x) > 40)) console.log(`рамка капибары: ${box.x},${box.y} ${box.w}x${box.h}`);
     hitBox = box;
     updateMousePass();
   });
   ipcMain.on('capture', (e, on) => {
-    if (e.sender !== overlay?.webContents || typeof on !== 'boolean') return;
+    if (quiet || e.sender !== overlay?.webContents || typeof on !== 'boolean') return;
     capture.set(on);
     updateMousePass();
   });

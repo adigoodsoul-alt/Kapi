@@ -25,6 +25,7 @@ let windows = [], icons = [], typing = null;
 let press = null, grab = null, poke = false, click = null, hovered = false;
 let hitBox = null, lastKey = '', lastT = 0, lastRate = null;
 let reportedReady = false;
+let quiet = false;
 let nextMemory = 0, lastTrust = null;
 
 const dpr = () => window.devicePixelRatio || 1;
@@ -96,6 +97,15 @@ api.onDebug(on => { debug = on; renderer.clearAll(); lastKey = ''; });
 api.onCancelCapture(() => { press = null; grab = null; });
 
 api.onSense(s => {
+  if ('quiet' in s && quiet !== s.quiet) {
+    quiet = s.quiet;
+    press = grab = null;
+    poke = false;
+    click = null;
+    hovered = false;
+    hitBox = null;
+    lastKey = '';
+  }
   if (s.cursor) sense.cursor = s.cursor;
   if (s.idleSec !== undefined) sense.idleSec = s.idleSec;
   if (s.hour !== undefined) sense.hour = s.hour;
@@ -109,7 +119,7 @@ api.onSense(s => {
 function step(dt) {
   pet.step(dt, {
     world, hour: sense.hour, idleSec: sense.idleSec, cursor: sense.cursor,
-    grab, poke, click, typing, hovered, pointerDown: !!press,
+    grab, poke, click, typing, hovered, pointerDown: !!press, quiet,
   });
   poke = false;
   click = null;
@@ -172,8 +182,8 @@ function tick() {
       api.ready();
     }
     // The main process only needs the box to know when the cursor is on her.
-    if (!hitBox || Math.abs(box.x - hitBox.x) > 3 || Math.abs(box.y - hitBox.y) > 3
-      || box.w !== hitBox.w || box.h !== hitBox.h) {
+    if (!quiet && (!hitBox || Math.abs(box.x - hitBox.x) > 3 || Math.abs(box.y - hitBox.y) > 3
+      || box.w !== hitBox.w || box.h !== hitBox.h)) {
       hitBox = box;
       api.hit(box);
     }
@@ -195,7 +205,7 @@ function schedule() {
 addEventListener('resize', () => { if (pet) applyLayout(layout); });
 
 addEventListener('mousedown', e => {
-  if (e.button !== 0 || !pet) return;
+  if (quiet || e.button !== 0 || !pet) return;
   const p = toWorld(e);
   press = { ...p, at: performance.now(), moved: false };
   api.capture(true);

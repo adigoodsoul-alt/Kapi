@@ -6,6 +6,8 @@
 // Interrupt scripts (fall, dragged, scared, poked, night sleep) are started
 // by the pet directly, bypassing the scoring.
 
+import { planClimbRoute } from '../world/navigation.js';
+
 export const SPEED = { walk: 70, run: 290, climb: 110 };
 
 // A hop with nothing to land on: 0.55 s in the air, about 100 px up.
@@ -47,15 +49,41 @@ export function* walkTo(pet, tx, gait = 'walk', { drop = false } = {}) {
 // Walk under the target shelf, climb straight up, step onto it.
 export function* climb(pet, target) {
   if (!(yield* walkTo(pet, target.climbX))) return false;
+  const live = pet.ctx.world.findSupport(target.shelf.src, pet.x, 2);
+  if (!live || pet.y - live.y < 1 || pet.y - live.y > 750) return false;
   pet.mode = 'climb';
   pet.setState('climb');
-  for (;;) {
+  for (let t = 0; t < 12; t += pet.dt) {
     const s = pet.ctx.world.findSupport(target.shelf.src, pet.x, 4);
     if (!s) { pet.startFalling(); return false; }
     pet.y -= SPEED.climb * pet.speedMul * pet.dt;
-    if (pet.y <= s.y) { pet.y = s.y; pet.standOn(s); return true; }
+    if (pet.y <= s.y) {
+      // The search tolerates a few pixels of contact error, but a landed
+      // pet must actually be on the current (possibly moved) shelf.
+      pet.x = Math.min(Math.max(pet.x, s.x1), s.x2);
+      pet.y = s.y;
+      pet.standOn(s);
+      return true;
+    }
     yield;
   }
+  pet.startFalling();
+  return false;
+}
+
+export function* climbExpedition(pet, goal) {
+  const started = pet.time;
+  for (let leg = 0; leg < 3 && pet.time - started < 45; leg++) {
+    if (pet.mode !== 'ground' || pet.needs.energy < 0.25 || pet.brain.stress > 0.6 || pet.ctx.quiet) return false;
+    const route = planClimbRoute(pet.ctx.world, pet.support, pet.x, new Set([goal]), { maxLegs: 3 - leg });
+    if (!route?.length) return false;
+    pet.intentPhase = 'routeClimb';
+    if (!(yield* climb(pet, route[0]))) return false;
+    if (pet.support.src === goal) return true;
+    pet.intentPhase = 'routeSurvey';
+    yield* hold(pet, 'idle', pet.rng.range(0.5, 1.2));
+  }
+  return false;
 }
 
 // Leave the ground with a given velocity and ride the arc out. `airborne`
@@ -165,7 +193,7 @@ export function* dragged(pet) {
     pet.x = p.x; pet.y = p.y;
     yield;
   }
-  pet.brain.contact(Math.hypot(vx, vy) > 800 ? 'rough' : 'gentle');
+  if (!pet.ctx.quiet) pet.brain.contact(Math.hypot(vx, vy) > 800 ? 'rough' : 'gentle');
   pet.startFalling(vx, vy);
 }
 
@@ -286,7 +314,8 @@ export const ACTIONS = [
   {
     name: 'nap', cooldown: 60,
     can: (p, c) => p.needs.energy < 0.55 || c.alert < 0.5,
-    score: (p, c) => 0.9 * (1 - p.needs.energy) + 0.7 * (1 - c.alert) - 0.3 + 0.1 * p.persona.laziness,
+    score: (p, c) => 0.9 * (1 - p.needs.energy) + 0.7 * (1 - c.alert) - 0.3 + 0.1 * p.persona.laziness
+      - (!p.safeRest() && p.dropOptions().length ? 0.18 : 0),
     *run(p, c) {
       const secs = c.night
         ? p.rng.range(300, 900)
@@ -320,8 +349,11 @@ export const ACTIONS = [
         p.climbOptions().reduce((best, t) => Math.max(best, p.novelty.interest(t.shelf.src, p.time)), 0) : 0),
     *run(p) {
       const target = p.pickClimb();
+      const goal = p.expedition();
       p.intentPhase = 'investigate';
-      if (!target || !(yield* climb(p, target))) return;
+      if (goal !== null) {
+        if (!(yield* climbExpedition(p, goal))) return;
+      } else if (!target || !(yield* climb(p, target))) return;
       p.intentPhase = 'survey';
       yield* walkTo(p, (p.support.x1 + p.support.x2) / 2 + p.rng.range(-60, 60));
       yield* hold(p, p.rng.chance(0.5) ? 'sit' : 'idle', p.rng.range(2, 6));
@@ -352,7 +384,8 @@ export const ACTIONS = [
     name: 'descend', cooldown: 8,
     can: p => !!p.support && p.support.kind !== 'floor' && p.dropOptions().length > 0,
     // The floor is home: the longer she stays up, the more she wants down.
-    score: p => 0.25 + Math.min((p.time - p.shelfSince) / 45, 0.9) + 0.25 * p.needs.boredom,
+    score: p => 0.25 + Math.min((p.time - p.shelfSince) / 45, 0.9) + 0.25 * p.needs.boredom
+      + (!p.safeRest() ? 0.35 * Math.max(0, 0.65 - p.needs.energy) : 0),
     *run(p) {
       // Step off the edge with a hop rather than walking into thin air.
       const edge = p.rng.pick(p.dropOptions());

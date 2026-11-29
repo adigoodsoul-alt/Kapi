@@ -34,6 +34,7 @@ export const IsIconic = user32.func('bool __stdcall IsIconic(intptr hwnd)');
 export const GetWindowLongPtrW = user32.func('intptr __stdcall GetWindowLongPtrW(intptr hwnd, int index)');
 export const GetClassNameW = user32.func('int __stdcall GetClassNameW(intptr hwnd, _Out_ uint16 *buf, int max)');
 export const GetWindowRect = user32.func('bool __stdcall GetWindowRect(intptr hwnd, _Out_ RECT *rc)');
+export const GetForegroundWindow = user32.func('intptr __stdcall GetForegroundWindow()');
 export const GetClientRect = user32.func('bool __stdcall GetClientRect(intptr hwnd, _Out_ RECT *rc)');
 // Caret position of the foreground thread - no keyboard state, just where
 // the text cursor sits.

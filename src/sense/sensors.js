@@ -4,13 +4,14 @@
 // Nothing here decides anything; it just publishes snapshots.
 
 import {
-  GetCursorPos, GetAsyncKeyState, GetLastInputInfo, GetTickCount, GetWindowRect,
+  GetCursorPos, GetAsyncKeyState, GetLastInputInfo, GetTickCount, GetWindowRect, GetForegroundWindow,
   IsWindowVisible, IsIconic, GetWindowLongPtrW, DwmGetWindowAttribute, enumWindows, className,
   monitors as readMonitors, GWL_EXSTYLE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_EX_APPWINDOW,
   DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_CLOAKED, koffi,
 } from './win32.js';
 import { DesktopIcons } from './icons.js';
 import { readTyping } from './typing.js';
+import { coversMonitor, FullscreenGate } from './fullscreen.js';
 
 const VK_LBUTTON = 1, VK_RBUTTON = 2;
 const SHELL_CLASSES = new Set(['Progman', 'WorkerW', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'Windows.UI.Core.CoreWindow']);
@@ -66,6 +67,7 @@ export class Sensors {
     this.last = null;
     this.buttons = 0;
     this.windows = [];
+    this.fullscreen = new FullscreenGate();
     this.iconList = null;
     this.typing = null;
     this.uiaSpot = null;
@@ -154,9 +156,15 @@ export class Sensors {
       return;
     }
     const key = l => l.map(w => `${w.id}:${w.x},${w.y},${w.w},${w.h}`).join('|');
-    if (key(list) === key(this.windows)) return;
+    const monitors = readMonitorList();
+    const activeWindow = GetForegroundWindow();
+    const foreground = list.find(w => w.id === activeWindow);
+    const before = this.fullscreen.active;
+    const quiet = this.fullscreen.sample(coversMonitor(foreground, monitors));
+    const changed = key(list) !== key(this.windows);
+    if (!changed && before === quiet) return;
     this.windows = list;
-    this.onUpdate({ windows: list, monitors: readMonitorList() });
+    this.onUpdate({ ...(changed ? { windows: list, monitors } : {}), quiet });
   }
 
   // Where UI Automation says the text box is, for applications that keep

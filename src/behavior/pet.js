@@ -11,6 +11,7 @@ import { ACTIONS, fall, dragged, scared, poked, nap, stroked, greet } from './ac
 import { Brain } from './brain.js';
 import { StrokeGesture, Presence } from './interaction.js';
 import { Novelty } from './novelty.js';
+import { TerrainMemory, planClimbRoute } from '../world/navigation.js';
 
 export const GRAVITY = 2600;
 const MAX_FALL_SPEED = 2400;
@@ -35,6 +36,7 @@ export class Pet {
     this.stroke = new StrokeGesture();
     this.presence = new Presence();
     this.novelty = new Novelty();
+    this.terrain = new TerrainMemory();
     this.intentPhase = null;
 
     this.x = 0; this.y = 0; this.prevX = 0; this.prevY = 0;
@@ -115,9 +117,13 @@ export class Pet {
     const c = (this.ctx = this.context(input));
     this.followSupport(world);
     this.novelty.observe(world.shelves, this.time);
+    this.terrain.observe(world.shelves, this.time);
     this.senseCursor(c, dt);
     this.brain.tick(this, dt);
-    this.presence.sample(c.idleSec, this.time);
+    if (c.quiet) {
+      this.presence.armed = false;
+      this.presence.until = -Infinity;
+    } else this.presence.sample(c.idleSec, this.time);
     c.stroke = this.stroke.sample(this, c);
     updateNeeds(this.needs, {
       state: this.state, asleep: this.asleep, persona: this.persona, alert: c.alert,
@@ -134,7 +140,8 @@ export class Pet {
   context(input) {
     const hour = input.hour ?? 12;
     let cursor = null;
-    if (input.cursor) {
+    const quiet = !!input.quiet;
+    if (input.cursor && !quiet) {
       const cur = input.cursor;
       cursor = {
         ...cur,
@@ -144,10 +151,11 @@ export class Pet {
     }
     return {
       world: input.world, hour, alert: alertness(hour), night: isNight(hour),
-      idleSec: input.idleSec ?? 0, cursor, grab: input.grab || null,
-      poke: !!input.poke, click: input.click || null,
-      typing: input.typing || null, hovered: !!input.hovered,
+      idleSec: input.idleSec ?? 0, cursor, grab: quiet ? null : input.grab || null,
+      poke: !quiet && !!input.poke, click: quiet ? null : input.click || null,
+      typing: quiet ? null : input.typing || null, hovered: !quiet && !!input.hovered,
       pointerDown: !!input.pointerDown || !!cursor?.buttons,
+      quiet,
     };
   }
 
@@ -414,6 +422,17 @@ export class Pet {
     let r = this.rng.next() * weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < opts.length; i++) if ((r -= weights[i]) <= 0) return opts[i];
     return opts[opts.length - 1];
+  }
+
+  safeRest() { return this.terrain.safeRest(this.support, this.body, this.time); }
+
+  expedition() {
+    if (this.needs.energy < 0.6 || this.brain.stress > 0.3 || this.persona.curiosity < 0.55) return null;
+    const direct = new Set(this.climbOptions().map(t => t.shelf.src));
+    const goals = new Set(this.ctx.world.shelves.filter(s => s.kind === 'window' &&
+      !direct.has(s.src) && this.novelty.interest(s.src, this.time) > 0.25).map(s => s.src));
+    const route = planClimbRoute(this.ctx.world, this.support, this.x, goals);
+    return route?.length >= 2 ? route.at(-1).shelf.src : null;
   }
 
   // Points just past either end of the shelf where the body still fits.
