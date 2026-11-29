@@ -187,3 +187,15 @@ test('starts with Visual Final 2 and its six independent body tracks', {timeout:
     assert.doesNotMatch(out,/сбой в/i,out);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('starts with Visual Final 3, seated turn and extended effects', {timeout:90000},async()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kapi-final3-app-'));
+  try{
+    const {code,out,err}=await runApp(buildMasterPreview(path.join(dir,'sprites'),{final3:true}),5,true);
+    assert.equal(code,0);
+    assert.match(out,/selftest ok/,out+'\n'+err);
+    assert.match(out,/спрайты: всё в порядке/);
+    assert.doesNotMatch(err,CRASH,err);
+    assert.doesNotMatch(out,/сбой в/i,out);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});

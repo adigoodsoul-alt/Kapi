@@ -15,6 +15,7 @@ import { Renderer } from '../render/renderer.js';
 import { MotionClock, motionHint, moodHint } from '../render/motion.js';
 import {livingHint,propHint,encounterProp} from '../render/props.js';
 import {EmotionClock} from '../render/emotions.js';
+import {TurnClock} from '../render/turn-clock.js';
 
 const api = window.kapi;
 const renderer = new Renderer(document.getElementById('scene'));
@@ -22,6 +23,7 @@ const bank = new SpriteBank();
 const animator = new Animator();
 const motion = new MotionClock();
 const emotions = new EmotionClock();
+const turns = new TurnClock();
 
 let world = null, pet = null, loop = null;
 let scale = 3, debug = false;
@@ -70,6 +72,7 @@ function applySprites({ set, baseUrl, version }) {
     animator.apply(set, a => !!bank.image(a));
     motion.reset();
     emotions.reset();
+    turns.reset();
     updateBodyScale(set);
     // How long a one-shot state should last: taken from the animation, so a
     // longer drawing stretches the state by itself. A group lasts as long as
@@ -186,21 +189,24 @@ function tick() {
 
   const alpha = loop.advance(elapsed);
   const hint = livingHint(pet,motionHint(pet, bank.set) || expression(pet) || moodHint(pet,bank.set),bank);
-  const view = animator.update(pet.state, pet.stateSerial, elapsed,
+  const baseView = animator.update(pet.state, pet.stateSerial, elapsed,
     hint && bank.image(bank.set?.animations?.[hint]) ? hint : null,
     {distance:motion.distance,scale});
+  const turnAnim=bank.set?.visualFinal3?bank.set.animations.turn_sit:null;
+  const {view,facing}=turns.sample(pet,baseView,bank.image(turnAnim)?turnAnim:null,quiet,
+    !!press||hovered||!!grab);
   const x = pet.prevX + (pet.x - pet.prevX) * alpha;
   const y = pet.prevY + (pet.y - pet.prevY) * alpha;
 
   const frameBox=bank.box(view.anim,view.frame);
   const prop=propHint(pet,view,quiet,frameBox,bank.set?.visualFinal2);
   const encounter=encounterProp(pet,quiet);
-  const effects=emotions.sample(pet,view,frameBox,quiet,bank.set?.emotionEffects);
-  const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${pet.facing}:${debug}:${prop?.key??''}:${encounter?.key??''}:${effects.map(e=>e.key).join(',')}`;
+  const effects=emotions.sample(pet,view,frameBox,quiet,bank.set?.emotionEffects,bank.set?.visualFinal3);
+  const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${facing}:${debug}:${prop?.key??''}:${encounter?.key??''}:${effects.map(e=>e.key).join(',')}`;
   if (key !== lastKey) {
     lastKey = key;
     if (debug) { renderer.clearAll(); renderer.drawWorld(world); } else renderer.clear();
-    const box = renderer.drawPet(view, x, y, pet.facing, scale, bank, prop, encounter,effects);
+    const box = renderer.drawPet(view, x, y, facing, scale, bank, prop, encounter,effects);
     if (!reportedReady) {
       reportedReady = true;
       api.ready();

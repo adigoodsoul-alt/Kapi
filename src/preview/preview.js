@@ -123,10 +123,12 @@ function tick(now) {
       card.serial++;
     }
     const view = card.animator.update(card.name, card.serial, dt);
+    const facing=card.name==='turn_sit'&&card.serial%2?-1:1;
+    view.previewFacing=facing;
     if(!card.visible)continue;
     const frameBox=bank.box(view.anim,view.frame);
     const prop=previewProp(view,card.elapsed,frameBox,set.visualFinal2);
-    const effects=previewEmotions(view,frameBox,card.elapsed,set.emotionEffects);
+    const effects=previewEmotions(view,frameBox,card.elapsed,set.emotionEffects,set.visualFinal3);
     if(!card.paint.needsPaint(true,view,prop,effects))continue;
     const ctx = card.ctx;
     ctx.imageSmoothingEnabled = false;
@@ -141,11 +143,14 @@ function tick(now) {
     }
     const a = view.anim;
     const w = a.frameW * card.scale, h = a.frameH * card.scale;
+    ctx.save();
+    if(facing<0){ctx.translate(card.canvas.width,0);ctx.scale(-1,1);}
     ctx.drawImage(img, view.frame * a.frameW, 0, a.frameW, a.frameH,
       Math.round((card.canvas.width - w) / 2), card.baseY - h, w, h);
-    drawProp(ctx,prop,card.canvas.width/2,card.baseY,1,card.scale);
+    ctx.restore();
+    drawProp(ctx,prop,card.canvas.width/2,card.baseY,facing,card.scale);
     for(const effect of effects)
-      drawProp(ctx,effect,card.canvas.width/2,card.baseY,1,card.scale);
+      drawProp(ctx,effect,card.canvas.width/2,card.baseY,facing,card.scale);
   }
   if (!reportedReady && cards.some(card=>card.paint.last!==null)) {
     reportedReady = true;

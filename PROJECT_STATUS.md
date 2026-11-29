@@ -130,6 +130,10 @@ Visual Final 2: 36 исходных поз, шесть самостоятель�
 194/194 тестов, включая запуск Electron.
 Изолированный tools/preview-final2.cmd, RC2 без изменений.
 См. docs/reports/VISUAL_FINAL2_REPORT.md.
+Visual Final 3: сидячий разворот 6 кадров/0.5 с,
+четыре дополнительных эффекта (всего 12), 201/201 тестов. Отдельный
+tools/preview-final3.cmd. Стоячий разворот и старые
+резервные листы открыты. См. docs/reports/VISUAL_FINAL3_REPORT.md.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.
