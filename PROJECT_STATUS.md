@@ -67,6 +67,9 @@ Behavior 3.0: первый пакет, 192 модельных часа срав�
 Behavior 3.1: ночной ритуал, длительное наблюдение, редкие реакции;
 192 ч парного сравнения на двух seed, 134/134 тестов.
 См. docs/reports/BEHAVIOR_31_REPORT.md.
+Character & Rituals: эмоциональная инерция, индивидуальное утро,
+самостоятельная радость; 64 модельных часа, 140/140 тестов.
+См. docs/reports/CHARACTER_RITUALS_REPORT.md.
 Performance и Release не начаты.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,

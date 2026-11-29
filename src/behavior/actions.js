@@ -179,12 +179,17 @@ export function* nap(pet, secs, { untilUserBack = false, alreadyAsleep = false }
     yield;
   }
   const slept = pet.time - sleepStarted;
+  const dawn = untilUserBack && !pet.ctx.night && slept >= 20;
   pet.asleep = false;
   pet.wokeAt = pet.time;
   yield* hold(pet, 'wake', pet.oneShot.wake, { look: false });
   yield* hold(pet, 'groom', pet.rng.range(2.5, 4), { look: false });
   if (slept >= 20 && pet.needs.energy > 0.35 && pet.brain.stress < 0.4)
     yield* cueHold(pet, 'stretch', 'idle', 1, {look:false});
+  if (dawn) {
+    yield* morningRitual(pet);
+    break;
+  }
   if (!untilUserBack || pet.brain.hunger < 0.78) break;
   pet.intentPhase = 'nightSnack';
   yield* meal(pet);
@@ -192,6 +197,42 @@ export function* nap(pet, secs, { untilUserBack = false, alreadyAsleep = false }
   pet.intentPhase = 'nightSettle';
   yield* hold(pet, 'sit', 2, {look:false});
   if (!pet.ctx.night || pet.ctx.idleSec <= 600) break;
+  }
+}
+
+// A bounded morning sequence, using existing learned activity preferences.
+// No new persistent fields or independent source of random decisions.
+export function* morningRitual(p) {
+  const src = p.support?.src;
+  const valid = () => p.mode === 'ground' && p.support?.src === src &&
+    !p.ctx.night && !p.ctx.quiet && p.brain.stress < 0.4;
+  if (!valid()) return;
+  if (p.brain.hunger >= 0.35) {
+    yield* meal(p, 'morningMeal');
+  }
+  if (!valid() || p.needs.energy < 0.45 || p.brain.hunger >= 0.7) return;
+  p.intentPhase = 'morningSurvey';
+  yield* hold(p, 'idle', 2, {look:false});
+  if (!valid() || p.needs.energy < 0.45 || p.brain.hunger >= 0.7) return;
+  const candidates = [
+    {name:'wander', score:0.16 + 0.15*p.persona.curiosity, allowed:width(p.support)>260},
+    {name:'play', score:0.10 + 0.18*p.persona.playfulness, allowed:p.needs.energy>0.6 && p.brain.stress<0.25},
+    {name:'groom', score:0.10 + 0.18*p.persona.laziness, allowed:true},
+  ].filter(a=>a.allowed).map(a=>({...a,score:a.score+p.habits.bias(a.name)}));
+  candidates.sort((a,b)=>b.score-a.score);
+  const choice=candidates[0].name;
+  if(choice==='wander'){
+    p.intentPhase='morningWalk';
+    const target=p.x+(p.support.x2-p.x>p.x-p.support.x1?1:-1)*120;
+    for(let t=0;t<5;t+=p.dt){
+      if(!valid())return;
+      if(stepToward(p,target,'walk'))break;
+      yield;
+    }
+  } else {
+    p.intentPhase=choice==='play'?'morningPlay':'morningGroom';
+    p.setState(choice==='play'?'play':'groom');
+    for(let t=0;t<3;t+=p.dt){if(!valid())return;yield;}
   }
 }
 
@@ -312,10 +353,10 @@ export function* restRitual(pet, target) {
   }
 }
 
-export function* meal(pet) {
+export function* meal(pet, phase = 'eatMeal') {
   const initialHunger = pet.brain.hunger;
   const duration = Math.max(pet.rng.range(4, 10), (initialHunger - 0.08) / 0.095 + 0.1);
-  pet.intentPhase = 'eatMeal';
+  pet.intentPhase = phase;
   pet.setState('eat');
   for (let t=0;t<duration;t+=pet.dt) {
     if (t>=1.5 && pet.brain.hunger<=0.08) break;
@@ -343,7 +384,11 @@ export function* selfPlay(pet) {
   pet.intentPhase='playFinish';
   yield* hold(pet,'play',duration-1.5,{look:false});
   pet.intentPhase='playRest';
-  yield* hold(pet,'sit',2,{look:false});
+  if(pet.brain.mood==='cheerful' && pet.brain.stress<0.2 && pet.time>=pet.delightUntil){
+    pet.delightUntil=pet.time+180;
+    yield* cueHold(pet,'delight','sit',1.2,{look:false});
+    yield* hold(pet,'sit',0.8,{look:false});
+  }else yield* hold(pet,'sit',2,{look:false});
 }
 
 // A goal remains in world coordinates, not glued to the pet's sprite.
@@ -452,7 +497,10 @@ export const ACTIONS = [
   {
     name: 'sit', cooldown: 8, interruptible: true,
     score: (p, c) => 0.12 + 0.25 * (1 - p.needs.energy) + 0.3 * p.persona.laziness + 0.15 * (1 - c.alert),
-    *run(p) { yield* hold(p, 'sit', p.rng.range(4, 14)); },
+    *run(p) {
+      const duration=p.rng.range(4,14);
+      yield* hold(p,'sit',p.brain.mood==='cautious'?duration+8:duration);
+    },
   },
   {
     name: 'returnToRest', cooldown: 100,

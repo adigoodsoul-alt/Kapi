@@ -29,10 +29,37 @@ export class Brain {
     this.restZone = null;
     this.restCredit = 0;
     this.attentionDebt = 0;
+    this.mood = 'neutral';
+    this.moodJoy = 0.5;
+    this.moodStress = 0;
   }
 
   get trust() { return this.memory.trust; }
   snapshot() { return normalizeMemory(this.memory); }
+
+  // Slow affect with hysteresis: an isolated gesture does not switch the
+  // entire activity pattern. Acute safety still uses the immediate stress.
+  updateMood(dt) {
+    const alpha = Math.min(1, dt / 12);
+    this.moodJoy += (this.joy - this.moodJoy) * alpha;
+    this.moodStress += (this.stress - this.moodStress) * alpha;
+    if (this.moodStress > 0.25 || (this.mood === 'cautious' && this.moodStress > 0.10))
+      this.mood = 'cautious';
+    else if (this.moodJoy > 0.68 || (this.mood === 'cheerful' && this.moodJoy > 0.57))
+      this.mood = 'cheerful';
+    else this.mood = 'neutral';
+  }
+
+  moodBias(name) {
+    if (this.mood === 'cautious') {
+      if (['sit','groom','idle'].includes(name)) return 0.10;
+      if (['zoomies','jump','explore','play','approachCursor','companionship'].includes(name)) return -0.10;
+    }
+    if (this.mood === 'cheerful') {
+      if (['play','zoomies','wander'].includes(name)) return 0.07;
+    }
+    return 0;
+  }
 
   // Only intentional contact can build lasting trust. Ordinary desktop
   // activity is not a punishment, nor is absence.
@@ -92,6 +119,7 @@ export class Brain {
     // Attention has a budget, not an endless demand. Ordinary contact and
     // autonomous play still work when the user is busy.
     this.attentionDebt = clamp(this.attentionDebt + dt * (pet.script?.name === 'pester' ? 0.035 : -0.009));
+    this.updateMood(dt);
     // Only independent rest is evidence; a return chosen from memory is
     // not new evidence for that memory. Long sleep must not dominate it.
     const zone = resting && !pet.asleep && !['nightSleep','returnToRest','butterflyTrip'].includes(pet.script?.name) &&

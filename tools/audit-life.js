@@ -29,7 +29,8 @@ for(const [index,[name,personality]] of Object.entries(profiles).entries()){
   const {pet,world}=makeScene(mons,{seed,personality,icons,windows:randomWindows(rng,mons,3)});
   pet.brain.memory.trust=.85;
   const user=simulatedUser(seed,mons);
-  const states={},actions={},starts={},rare={},phases={};
+  const states={},actions={},starts={},rare={},phases={},moods={};
+  let delightStarts=0,lastCue=null;
   let lastScript,lastRare,lastPhase,off=0,stuck=0,lastPosition='',maxOff=0,maxStuck=0;
   let hungerHigh=0,energyLow=0,violations=0,firstViolation=null,peakHeap=0,quietSocial=0,awakeHighHunger=0;
   let meals=0,previousState='',lastState='',stateRun=0,longest={};
@@ -42,6 +43,10 @@ for(const [index,[name,personality]] of Object.entries(profiles).entries()){
     pet.step(DT,{world,hour,quiet,...input});
     const s=pet.state,a=pet.script?.name??'none';
     states[s]=(states[s]??0)+1;actions[a]=(actions[a]??0)+1;
+    const mood=pet.brain.mood??'neutral';
+    moods[mood]=(moods[mood]??0)+1;
+    if(pet.dailyCue==='delight'&&lastCue!=='delight'&&a==='play')delightStarts++;
+    lastCue=pet.dailyCue;
     if(pet.script!==lastScript){starts[a]=(starts[a]??0)+1;lastScript=pet.script;}
     if(pet.rare.cue&&pet.rare.cue!==lastRare)rare[pet.rare.cue]=(rare[pet.rare.cue]??0)+1;
     lastRare=pet.rare.cue;
@@ -66,7 +71,7 @@ for(const [index,[name,personality]] of Object.entries(profiles).entries()){
   }
   const wallMs=performance.now()-start,usage=process.cpuUsage(cpu);
   const pct=o=>Object.fromEntries(Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,+(100*v/(hours*3600*60)).toFixed(2)]));
-  const result={name,seed,hours,startHour,controlled,states:pct(states),actions:pct(actions),starts,rare,phases,meals,
+  const result={name,seed,hours,startHour,controlled,states:pct(states),actions:pct(actions),starts,rare,phases,meals,moods:pct(moods),delightStarts,
     longestSec:Object.fromEntries(Object.entries(longest).map(([k,v])=>[k,+(v*DT).toFixed(2)])),
     maxOffSec:maxOff*DT,maxStuckSec:maxStuck*DT,hungerHighPct:100*hungerHigh/(hours*3600*60),
     awakeHighHungerPct:100*awakeHighHunger/(hours*3600*60),energyLowPct:100*energyLow/(hours*3600*60),

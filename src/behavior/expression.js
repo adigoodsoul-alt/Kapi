@@ -15,7 +15,7 @@ export function expression(pet) {
   if (cue) return cue;
   if (script?.name === 'stroked' && intentPhase === 'enjoyContact') return 'affection';
   if (state === 'idle' && (intentPhase === 'noticeReturn' || intentPhase === 'routeSurvey')) return 'alert';
-  if (state === 'idle' && ['survey','spotButterfly','watchButterfly'].includes(intentPhase)) return 'alert';
+  if (state === 'idle' && ['survey','spotButterfly','watchButterfly','morningSurvey'].includes(intentPhase)) return 'alert';
   if (state === 'sit' && needs.energy < 0.38 &&
       (script?.name === 'nap' || script?.name === 'nightSleep' ||
        (script?.name === 'returnToRest' && intentPhase === 'settle'))) return 'drowsy';

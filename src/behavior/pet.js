@@ -45,6 +45,7 @@ export class Pet {
     this.terrain = new TerrainMemory();
     this.intentPhase = null;
     this.dailyCue = null;
+    this.delightUntil = 0;
 
     this.x = 0; this.y = 0; this.prevX = 0; this.prevY = 0;
     this.vx = 0; this.vy = 0; this.facing = 1;
@@ -285,7 +286,7 @@ export class Pet {
       if ((this.cooldowns[a.name] || 0) > this.time) continue;
       if (a.can && !a.can(this, c)) continue;
       const repeats = this.recent.filter(n => n === a.name).length;
-      const u = a.score(this, c) + this.brain.bias(a.name) + this.habits.bias(a.name) + this.rng.gauss() * 0.08 - 0.12 * repeats;
+      const u = a.score(this, c) + this.brain.bias(a.name) + this.brain.moodBias(a.name) + this.habits.bias(a.name) + this.rng.gauss() * 0.08 - 0.12 * repeats;
       if (!best || u > best.u) best = { action: a, u };
     }
     return best;
