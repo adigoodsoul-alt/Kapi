@@ -1,0 +1,16 @@
+{
+  "frame": [64, 64],
+  "anchor": [32, 64],
+  "packed_sha256": "a34cdeb1af488d3f23a8014b3585fb8c7e02c1abeb541257e51651e60f383e41",
+  "sources": {
+    "walk_motion": {"file":"пиксельная_капибара_цикл_ходьбы.png","sha256":"e4ddcea5c5c50396a0c5b413a373135204f8912465defa65b2cad29b9a9c0f98","grid":[2,2],"scale":0.09147609147609148},
+    "run": {"file":"пиксельная_анимация_бегущего_капибары_капи.png","sha256":"61131bb5a36ceeb7e1fc67a4fb9d300b1cc6dd46f4c8d7f4709a12509dc73406","grid":[2,2],"scale":0.09808102345415778},
+    "climb": {"file":"пиксельная_анимация_капибары_альпиниста.png","sha256":"fe6b43a350f3ad22f789ecb74205ce7a634fca51e92709d2f95a51bd19f04457","grid":[2,2],"scale":0.10591133004926108},
+    "jump_source": {"file":"пиксельная_анимация_прыжка_капи.png","sha256":"b5c34a9bc55dfe16a8801efff06e65e19f3fd290ea299116828f3b13ba2fb8ca","grid":[2,2],"scale":0.12188365650969529},
+    "land_source": {"file":"капибара_капи_мягкое_приземление.png","sha256":"b0f8eb60dcdb8ec813d3daebd7c1c3bdc77a90afd89c27832df9d66c8ef46df7","grid":[2,2],"scale":0.102803738317757},
+    "wake_source": {"file":"капибара_капи_пробуждение_и_потягивания.png","sha256":"0520f63cf428980fe628d7aa630b54f0ea44cf52ea1a9e171329dc05171a6b9a","grid":[3,2],"scale":0.12643678160919541},
+    "groom": {"file":"a_clean_high_quality_pixel_art_sprite_sheet_in_th.png","sha256":"d171ea363ca9788b3931284377d4b2b9c9fac6d4c3d8206562c3c8a480d3c0ea","grid":[3,2],"scale":0.09821428571428571},
+    "eat_source": {"file":"капибара_анимация_вкусного_перекуса.png","sha256":"0942fe7ac8d7e55b6852ca1423dfaa045fe1a62b4375fae8efab3b724c2c16be","grid":[3,2],"scale":0.12290502793296089},
+    "emotions": {"file":"пиксельные_капибары_капи_шесть_эмоций.png","sha256":"1cfccb6194ca156c41ce5dee5a1cf8c2068b5c42d4d1cc4da6e6626dd5873533","grid":[3,2],"scale":0.12021857923497267}
+  }
+}

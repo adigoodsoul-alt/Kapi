@@ -78,6 +78,10 @@ Animation 3.0: 15 листов, 65 кадров, артикуляция лап, 
 и эмоциональные позы; 148/148 тестов. Обе версии предпросмотра
 доступны, ручная приёмка открыта. См. docs/reports/ANIMATION_3_REPORT.md.
 Performance и Release не начаты.
+Approved Art: пользователь отверг суставные walk/run/climb;
+44 нормализованные исходные позы, 32 заменённых трека в отдельном
+комплекте, 151/151 тестов. Запуск tools/preview-approved.cmd.
+Неполная графическая приёмка, см. docs/reports/APPROVED_ART_REPORT.md.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

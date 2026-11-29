@@ -102,3 +102,15 @@ test('starts with an isolated Master V2 preview and legacy fallbacks', { timeout
     assert.doesNotMatch(out, /сбой в/i, out);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('starts with the imported approved-art preview and compatible fallbacks', { timeout: 90000 }, async () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kapi-approved-app-'));
+  try{
+    const {code,out,err}=await runApp(buildMasterPreview(path.join(dir,'sprites'),{approved:true}),5,true);
+    assert.equal(code,0);
+    assert.match(out,/selftest ok/,out+'\n'+err);
+    assert.match(out,/спрайты: всё в порядке/);
+    assert.doesNotMatch(err,CRASH,err);
+    assert.doesNotMatch(out,/сбой в/i,out);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
