@@ -15,6 +15,7 @@ import { applyApprovedArt } from './approved-art.js';
 import { applyExpressiveArt } from './expressive-art.js';
 import { applyApprovedDailyArt } from './approved-daily-art.js';
 import { applyPolishArt } from './polish-art.js';
+import { applyFinal1Art } from './final1-art.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const masterDir = path.join(root, 'art-src', 'master-v2');
@@ -60,7 +61,8 @@ export function writeMasterSheets() {
 }
 
 // Destination MUST be new. The source and live profile are never changed.
-export function buildMasterPreview(destination,{motion3=true,approved=false,expressive=false,approvedDaily=false,polished=false}={}) {
+export function buildMasterPreview(destination,{motion3=true,approved=false,expressive=false,approvedDaily=false,polished=false,final1=false}={}) {
+  if(final1)polished=true;
   if(polished)approvedDaily=true;
   if(approvedDaily)expressive=true;
   if(expressive)approved=true;
@@ -108,6 +110,7 @@ export function buildMasterPreview(destination,{motion3=true,approved=false,expr
   if(expressive)applyExpressiveArt(out,manifest);
   if(approvedDaily)applyApprovedDailyArt(out,manifest);
   if(polished)applyPolishArt(out,manifest);
+  if(final1)applyFinal1Art(out,manifest);
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
   return out;
 }
@@ -117,6 +120,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     writeMasterSheets();
     console.log('29 animation frames + canonical idle restored; pixel checksum OK.');
   } else if (process.argv[2] === '--preview' && process.argv[3]) {
-    console.log(buildMasterPreview(process.argv[3],{motion3:!process.argv.includes('--motion2'),approved:process.argv.includes('--approved'),expressive:process.argv.includes('--expressive'),approvedDaily:process.argv.includes('--approved-daily'),polished:process.argv.includes('--polished')}));
+    console.log(buildMasterPreview(process.argv[3],{motion3:!process.argv.includes('--motion2'),approved:process.argv.includes('--approved'),expressive:process.argv.includes('--expressive'),approvedDaily:process.argv.includes('--approved-daily'),polished:process.argv.includes('--polished'),final1:process.argv.includes('--final1')}));
   } else throw Error('use --restore or --preview <new-directory>');
 }

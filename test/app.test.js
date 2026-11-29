@@ -163,3 +163,15 @@ test('recovers a deliberately crashed overlay renderer in an isolated profile', 
     assert.doesNotMatch(out,/сбой в|предел перезапусков/i,out);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('starts with Visual Final 1 and the new rest/rare animation catalog', {timeout:90000},async()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kapi-final1-app-'));
+  try{
+    const {code,out,err}=await runApp(buildMasterPreview(path.join(dir,'sprites'),{final1:true}),5,true);
+    assert.equal(code,0);
+    assert.match(out,/selftest ok/,out+'\n'+err);
+    assert.match(out,/спрайты: всё в порядке/);
+    assert.doesNotMatch(err,CRASH,err);
+    assert.doesNotMatch(out,/сбой в/i,out);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});

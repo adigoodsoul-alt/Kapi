@@ -119,6 +119,11 @@ RC2: исправлены развороты при поглаживании и 
 185/185 тестов, fresh/legacy packaged PASS, отдельный EXE
 dist/Kapi-2.0.0-rc.2-win-x64/Kapi.exe, прежний профиль RC.
 См. docs/reports/RC2_REPORT.md. Ручная приёмка открыта.
+Visual Final 1: 24 импортированные позы, 4 трека (почёсывание,
+сновидения, ушки и лежание), регистрация цвета/масштаба,
+49 основных / 11 резервных записей, 189/189 тестов. Изолированный запуск
+tools/preview-final1.cmd. RC2 и профиль не изменены.
+См. docs/reports/VISUAL_FINAL1_REPORT.md.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.
