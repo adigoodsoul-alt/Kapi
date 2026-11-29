@@ -6,7 +6,12 @@ export function expression(pet) {
   if (state === 'wake') return 'wake_motion';
   if (state === 'walk' && pet.mode === 'ground') return 'walk_motion';
   if (asleep || pet.mode !== 'ground') return null;
+  if (state === 'eat') return pet.dailyCue === 'mealSmall' ? 'daily_eat_small'
+    : pet.dailyCue === 'mealLast' ? 'daily_eat_last' : null;
   if (state !== 'sit' && state !== 'idle') return null;
+  const cue = {yawn:'daily_yawn',stretch:'motion_stretch',sniff:'daily_sniff',
+    satisfied:'daily_satisfied',wary:'daily_wary',delight:'daily_delight'}[pet.dailyCue];
+  if (cue) return cue;
   if (script?.name === 'stroked' && intentPhase === 'enjoyContact') return 'affection';
   if (state === 'idle' && (intentPhase === 'noticeReturn' || intentPhase === 'routeSurvey')) return 'alert';
   if (state === 'idle' && intentPhase === 'survey') return 'alert';

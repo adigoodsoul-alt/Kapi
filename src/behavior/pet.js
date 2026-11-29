@@ -38,6 +38,7 @@ export class Pet {
     this.novelty = new Novelty();
     this.terrain = new TerrainMemory();
     this.intentPhase = null;
+    this.dailyCue = null;
 
     this.x = 0; this.y = 0; this.prevX = 0; this.prevY = 0;
     this.vx = 0; this.vy = 0; this.facing = 1;
@@ -252,6 +253,7 @@ export class Pet {
     if (this.mode === 'climb' && name !== 'dragged') this.startFalling();
     this.script = { name, gen, priority, action, score };
     this.intentPhase = null;
+    this.dailyCue = null;
   }
 
   endScript() {
@@ -260,6 +262,7 @@ export class Pet {
     if (s.action) this.cooldowns[s.action.name] = this.time + s.action.cooldown;
     this.script = null;
     this.intentPhase = null;
+    this.dailyCue = null;
   }
 
   bestAction(c) {

@@ -25,6 +25,14 @@ export function* hold(pet, state, secs, { look = true, faceCursor = false } = {}
   }
 }
 
+// Semantic cue lasts exactly as long as its action; a physical interruption
+// clears it in Pet.start/endScript even when the generator is abandoned.
+export function* cueHold(pet, cue, state, secs, options) {
+  pet.dailyCue = cue;
+  yield* hold(pet, state, secs, options);
+  pet.dailyCue = null;
+}
+
 // One step of walking along the current shelf. Returns true on arrival.
 export function stepToward(pet, tx, gait, drop = false) {
   const s = pet.support;
@@ -153,7 +161,14 @@ function* sitWatching(pet, secs) {
 }
 
 export function* nap(pet, secs, { untilUserBack = false, alreadyAsleep = false } = {}) {
-  if (!alreadyAsleep) yield* hold(pet, 'sit', pet.rng.range(1.5, 3));
+  if (!alreadyAsleep) {
+    const duration = pet.rng.range(1.5, 3);
+    if (pet.needs.energy < 0.4) {
+      yield* cueHold(pet, 'yawn', 'sit', 1, {look:false});
+      yield* hold(pet, 'sit', duration - 1);
+    } else yield* hold(pet, 'sit', duration);
+  }
+  const sleepStarted = pet.time;
   pet.asleep = true;
   pet.setState('sleep');
   for (let t = 0; ; t += pet.dt) {
@@ -161,10 +176,13 @@ export function* nap(pet, secs, { untilUserBack = false, alreadyAsleep = false }
     if (!untilUserBack && t > 20 && pet.needs.energy >= 1 && !pet.ctx.night) break;
     yield;
   }
+  const slept = pet.time - sleepStarted;
   pet.asleep = false;
   pet.wokeAt = pet.time;
   yield* hold(pet, 'wake', pet.oneShot.wake, { look: false });
   yield* hold(pet, 'groom', pet.rng.range(2.5, 4), { look: false });
+  if (slept >= 20 && pet.needs.energy > 0.35 && pet.brain.stress < 0.4)
+    yield* cueHold(pet, 'stretch', 'idle', 1, {look:false});
 }
 
 // --- interrupts ---------------------------------------------------------------
@@ -221,9 +239,20 @@ export function* poked(pet, wasAsleep) {
 
 export function* stroked(pet) {
   pet.needs.social = Math.max(0, pet.needs.social - 0.25);
+  if (pet.brain.trust < 0.3 || pet.brain.stress > 0.5) {
+    pet.intentPhase = 'cautiousContact';
+    yield* cueHold(pet, 'wary', 'sit', 1.5, {look:false});
+    pet.intentPhase = 'settle';
+    yield* hold(pet, 'idle', 1, {faceCursor:true});
+    return;
+  }
   pet.intentPhase = 'enjoyContact';
   // The expression layer may show affection while physics stays seated.
-  yield* hold(pet, 'sit', pet.rng.range(2.5, 5), { look: false });
+  const duration = pet.rng.range(2.5, 5);
+  if (pet.brain.trust > 0.75 && pet.brain.stress < 0.2) {
+    yield* cueHold(pet, 'delight', 'sit', 1.2, {look:false});
+    yield* hold(pet, 'sit', duration - 1.2, {look:false});
+  } else yield* hold(pet, 'sit', duration, {look:false});
   pet.intentPhase = 'settle';
   yield* hold(pet, 'idle', pet.rng.range(1, 2), { faceCursor: true });
 }
@@ -265,11 +294,46 @@ export function* restRitual(pet, target) {
   yield* hold(pet, 'groom', pet.rng.range(2.5, 4), { look: false });
   if (pet.needs.energy < 0.38 && pet.brain.hunger < 0.8) {
     pet.intentPhase = 'nap';
+    yield* cueHold(pet, 'yawn', 'sit', 1, {look:false});
     yield* nap(pet, pet.rng.range(25, 55), { alreadyAsleep: true });
   } else {
     pet.intentPhase = 'relax';
     yield* hold(pet, 'idle', pet.rng.range(2, 5));
   }
+}
+
+export function* meal(pet) {
+  const initialHunger = pet.brain.hunger;
+  const duration = Math.max(pet.rng.range(4, 10), (initialHunger - 0.08) / 0.095 + 0.1);
+  pet.intentPhase = 'eatMeal';
+  pet.setState('eat');
+  for (let t=0;t<duration;t+=pet.dt) {
+    if (t>=1.5 && pet.brain.hunger<=0.08) break;
+    const progress = Math.max(t/duration, (initialHunger-pet.brain.hunger)/Math.max(0.1,initialHunger-0.08));
+    pet.dailyCue = progress>=0.72 ? 'mealLast' : progress>=0.35 ? 'mealSmall' : null;
+    yield;
+  }
+  pet.dailyCue = null;
+  if (pet.brain.hunger<0.25) {
+    pet.intentPhase = 'satisfied';
+    yield* cueHold(pet, 'satisfied', 'idle', 1, {look:false});
+  }
+}
+
+export function* selfPlay(pet) {
+  const duration=pet.rng.range(3,7);
+  pet.intentPhase='playInvite';
+  yield* hold(pet,'play',Math.min(1.5,duration),{look:false});
+  if(pet.needs.energy>0.45 && pet.brain.stress<0.3 && width(pet.support)>260) {
+    const dir=pet.support.x2-pet.x > pet.x-pet.support.x1 ? 1 : -1;
+    const target=pet.x+dir*Math.min(100,(width(pet.support)-40)/2);
+    pet.intentPhase='playMove';
+    if(!(yield* walkTo(pet,target)))return;
+  }
+  pet.intentPhase='playFinish';
+  yield* hold(pet,'play',duration-1.5,{look:false});
+  pet.intentPhase='playRest';
+  yield* hold(pet,'sit',2,{look:false});
 }
 
 // --- the table ------------------------------------------------------------------
@@ -356,6 +420,8 @@ export const ACTIONS = [
       } else if (!target || !(yield* climb(p, target))) return;
       p.intentPhase = 'survey';
       yield* walkTo(p, (p.support.x1 + p.support.x2) / 2 + p.rng.range(-60, 60));
+      if (p.persona.curiosity > 0.55 && p.brain.stress < 0.35)
+        yield* cueHold(p, 'sniff', 'idle', 1, {look:false});
       yield* hold(p, p.rng.chance(0.5) ? 'sit' : 'idle', p.rng.range(2, 6));
     },
   },
@@ -408,14 +474,14 @@ export const ACTIONS = [
     name: 'eat', cooldown: 50, interruptible: true,
     can: p => p.brain.hunger > 0.15,
     score: (p, c) => 0.14 + 0.25 * (1 - p.needs.energy) * c.alert + 0.1 * p.needs.boredom,
-    *run(p) { yield* hold(p, 'eat', p.rng.range(4, 10), { look: false }); },
+    *run(p) { yield* meal(p); },
   },
   {
     name: 'play', cooldown: 25,
-    can: p => p.needs.energy > 0.3,
+    can: p => p.needs.energy > 0.3 && p.brain.hunger < 0.8 && p.brain.stress < 0.65,
     score: (p, c) => 0.45 * p.needs.boredom + 0.25 * p.needs.energy + 0.3 * p.persona.playfulness - 0.2
       + (c.cursor && c.cursor.dist < 400 ? 0.1 + 0.2 * p.needs.social : 0),
-    *run(p) { yield* hold(p, 'play', p.rng.range(3, 7)); },
+    *run(p) { yield* selfPlay(p); },
   },
   {
     // Once she decides to get in the way she sticks with it: swapping this

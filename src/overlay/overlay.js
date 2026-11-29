@@ -147,6 +147,7 @@ function reportFailure(where, err) {
   if (!pet) return;
   pet.script = null;
   pet.intentPhase = null;
+  pet.dailyCue = null;
   pet.airborne = false;
   if (pet.mode !== 'ground') pet.startFalling();
 }
