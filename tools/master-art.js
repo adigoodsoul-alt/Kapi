@@ -1,0 +1,78 @@
+// Reconstruct the approved, normalized pixel data without relying on the
+// chat image bridge, and build an isolated preview with legacy fallbacks.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { brotliDecompressSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { PNG } from 'pngjs';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const masterDir = path.join(root, 'art-src', 'master-v2');
+export const spec = JSON.parse(fs.readFileSync(path.join(masterDir, 'master-spec.json'), 'utf8'));
+const entries = [...Object.entries(spec.animations), ['canonical_idle', { frames: 1 }]];
+const count = entries.reduce((sum, [, v]) => sum + v.frames, 0);
+const palette = [Buffer.alloc(4), ...spec.palette.map(v => Buffer.from(v.slice(1) + 'ff', 'hex'))];
+
+export function readMasterPixels() {
+  const packed = brotliDecompressSync(Buffer.from(fs.readFileSync(path.join(masterDir, 'pixels.br64'), 'utf8'), 'base64'));
+  if (packed.length !== count * 44 * 48 / 2) throw Error('master payload size');
+  const pixels = Buffer.alloc(count * 64 * 64);
+  let k = 0;
+  for (let f = 0; f < count; f++) {
+    for (let y = 20; y < 64; y++) {
+      for (let x = 8; x < 56; x += 2) {
+        const b = packed[k++];
+        const i = f * 4096 + y * 64 + x;
+        pixels[i] = b >> 4;
+        pixels[i + 1] = b & 15;
+      }
+    }
+  }
+  const sha = createHash('sha256').update(pixels).digest('hex');
+  if (sha !== spec.pixel_sha256) throw Error('master pixel checksum mismatch: ' + sha);
+  return pixels;
+}
+
+export function writeMasterSheets() {
+  const pixels = readMasterPixels();
+  let f = 0;
+  for (const [name, s] of entries) {
+    const png = new PNG({ width: 64 * s.frames, height: 64 });
+    for (let j = 0; j < s.frames; j++, f++) {
+      for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+        const c = palette[pixels[f * 4096 + y * 64 + x]];
+        if (!c) throw Error('invalid palette index');
+        c.copy(png.data, (y * png.width + j * 64 + x) * 4);
+      }
+    }
+    fs.writeFileSync(path.join(masterDir, name + '.png'), PNG.sync.write(png));
+  }
+}
+
+// Destination MUST be new. The source and live profile are never changed.
+export function buildMasterPreview(destination) {
+  const out = path.resolve(destination);
+  if (fs.existsSync(out)) throw Error('preview directory already exists: ' + out);
+  const base = path.join(root, 'sprites');
+  fs.mkdirSync(out, { recursive: false });
+  for (const f of fs.readdirSync(base)) {
+    if (f.endsWith('.png')) fs.copyFileSync(path.join(base, f), path.join(out, f));
+  }
+  const manifest = JSON.parse(fs.readFileSync(path.join(base, 'manifest.json'), 'utf8'));
+  for (const [name, animation] of Object.entries(spec.animations)) {
+    fs.copyFileSync(path.join(masterDir, name + '.png'), path.join(out, name + '.png'));
+    manifest.animations[name] = { ...animation };
+  }
+  fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
+  return out;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === '--restore') {
+    writeMasterSheets();
+    console.log('29 animation frames + canonical idle restored; pixel checksum OK.');
+  } else if (process.argv[2] === '--preview' && process.argv[3]) {
+    console.log(buildMasterPreview(process.argv[3]));
+  } else throw Error('use --restore or --preview <new-directory>');
+}

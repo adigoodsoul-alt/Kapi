@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
+import { buildMasterPreview } from '../tools/master-art.js';
 
 const electron = createRequire(import.meta.url)('electron');
 const root = path.resolve('.');
@@ -84,4 +85,16 @@ test('starts with the real sprites and opens the animation preview', { timeout: 
   assert.equal(savedMemory.version, 1);
   assert.equal(savedMemory.trust, 0.72);
   assert.ok(savedMemory.rest[0] >= 50);
+});
+
+test('starts with an isolated Master V2 preview and legacy fallbacks', { timeout: 90000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kapi-master-app-'));
+  try {
+    const { code, out, err } = await runApp(buildMasterPreview(path.join(dir, 'sprites')), 5, true);
+    assert.equal(code, 0);
+    assert.match(out, /selftest ok/, out + '\n' + err);
+    assert.match(out, /спрайты: всё в порядке/);
+    assert.doesNotMatch(err, CRASH, err);
+    assert.doesNotMatch(out, /сбой в/i, out);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

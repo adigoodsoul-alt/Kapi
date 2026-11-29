@@ -1,0 +1,24 @@
+{
+  "frame": [64, 64],
+  "anchor": [32, 64],
+  "palette": ["#29170d", "#4b2816", "#744021", "#93512e", "#ab6337", "#c27644", "#dc894f", "#efa567", "#ffc18a", "#fff4df", "#e16b63"],
+  "transparent_index": 0,
+  "pixel_sha256": "ac06a063efa3d967e8dfc81bf829571c94c1451e7238c54669508affdaa11583",
+  "animations": {
+    "affection": { "frames": 6, "fps": 5, "loop": true },
+    "alert": { "frames": 5, "fps": 5, "loop": false },
+    "drowsy": { "frames": 4, "fps": 3, "loop": false },
+    "scared_motion": { "frames": 4, "fps": 8, "loop": false },
+    "wake_motion": { "frames": 4, "fps": 8, "loop": false },
+    "walk_motion": { "frames": 6, "fps": 9, "loop": true }
+  },
+  "sources": {
+    "affection": { "sha256": "61d5a3f26dd99a56c54254fbde6f2ab457be384d24ce4c8d3708b1f26fcc1582", "source_pixels_per_sprite_pixel": 7.4 },
+    "alert": { "sha256": "cec508b14f58bdfff56a14c2fe1443fd451817d82cbc65916b39b8bb6463c7bd", "source_pixels_per_sprite_pixel": 7.5 },
+    "drowsy": { "sha256": "bfde18b241c694505c21d03181933705a1e03cd8ca495dc546b1000edb5064e2", "source_pixels_per_sprite_pixel": 9.2 },
+    "scared_motion": { "sha256": "35a68ad79ab2a49dab632c35e78fc9b9548e2192ba59fa36316439f5e16dde77", "source_pixels_per_sprite_pixel": 8.7 },
+    "wake_motion": { "sha256": "ce902ca3ba33ba95bcd8f791a50dabf2ba7ea8bb604779cc97e5fbd77eb89bf2", "source_pixels_per_sprite_pixel": 8.0 },
+    "walk_motion": { "sha256": "ede88989d6d4b630bd735618b21019540128ee16ea1756878189238115fdb087", "source_pixels_per_sprite_pixel": 8.0 }
+  },
+  "note": "Experimental visual pack; detached effects intentionally excluded. Not a complete runtime skin."
+}
