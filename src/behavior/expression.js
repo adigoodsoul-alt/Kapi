@@ -5,6 +5,7 @@ export function expression(pet) {
   if (state === 'scared') return 'scared_motion';
   if (state === 'wake') return 'wake_motion';
   if (state === 'walk' && pet.mode === 'ground') return 'walk_motion';
+  if(pet.mode==='ground'&&pet.rare?.cue)return pet.rare.cue;
   if (asleep || pet.mode !== 'ground') return null;
   if (state === 'eat') return pet.dailyCue === 'mealSmall' ? 'daily_eat_small'
     : pet.dailyCue === 'mealLast' ? 'daily_eat_last' : null;

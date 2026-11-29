@@ -9,6 +9,7 @@ import { PNG } from 'pngjs';
 import { restAnimations, restTransitions, restDir } from './rest-art.js';
 import { motionAnimations, motionDir } from './motion-art.js';
 import { dailyAnimations, dailyDir } from './daily-art.js';
+import { rareAnimations, rareDir } from './rare-art.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const masterDir = path.join(root, 'art-src', 'master-v2');
@@ -80,6 +81,10 @@ export function buildMasterPreview(destination) {
   manifest.animations.walk_motion.stride = 24;
   for (const [name, animation] of Object.entries(dailyAnimations)) {
     fs.copyFileSync(path.join(dailyDir, name + '.png'), path.join(out, name + '.png'));
+    manifest.animations[name] = {...animation};
+  }
+  for (const [name, animation] of Object.entries(rareAnimations)) {
+    fs.copyFileSync(path.join(rareDir, name + '.png'), path.join(out, name + '.png'));
     manifest.animations[name] = {...animation};
   }
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));

@@ -11,6 +11,8 @@ import { ACTIONS, fall, dragged, scared, poked, nap, stroked, greet } from './ac
 import { Brain } from './brain.js';
 import { StrokeGesture, Presence } from './interaction.js';
 import { Novelty } from './novelty.js';
+import { Habits } from './habits.js';
+import { RareEvents } from './rare.js';
 import { TerrainMemory, planClimbRoute } from '../world/navigation.js';
 
 export const GRAVITY = 2600;
@@ -33,6 +35,8 @@ export class Pet {
     this.oneShot = { wake: 0.8, land: 0.35, ...oneShot };
     this.needs = initialNeeds(this.rng);
     this.brain = new Brain(memory);
+    this.habits = new Habits();
+    this.rare = new RareEvents(seed ?? this.persona.seed ?? 1);
     this.stroke = new StrokeGesture();
     this.presence = new Presence();
     this.novelty = new Novelty();
@@ -116,6 +120,7 @@ export class Pet {
     this.cache = null;
 
     const c = (this.ctx = this.context(input));
+    this.habits.observe(c,dt);
     this.followSupport(world);
     this.novelty.observe(world.shelves, this.time);
     this.terrain.observe(world.shelves, this.time);
@@ -136,6 +141,7 @@ export class Pet {
     this.think(c);
     this.physics(world, dt);
     this.keepInBounds(world);
+    this.rare.tick(this);
   }
 
   context(input) {
@@ -151,7 +157,8 @@ export class Pet {
       };
     }
     return {
-      world: input.world, hour, alert: alertness(hour), night: isNight(hour),
+      world: input.world, hour, alert: Math.max(0,Math.min(1,alertness(hour)+
+        (quiet||isNight(hour)?0:this.habits.alertAdjustment(hour)))), night: isNight(hour),
       idleSec: input.idleSec ?? 0, cursor, grab: quiet ? null : input.grab || null,
       poke: !quiet && !!input.poke, click: quiet ? null : input.click || null,
       typing: quiet ? null : input.typing || null, hovered: !quiet && !!input.hovered,
@@ -251,9 +258,10 @@ export class Pet {
     this.asleep = false;
     this.airborne = false; // whatever interrupted the jump now owns the flight
     if (this.mode === 'climb' && name !== 'dragged') this.startFalling();
-    this.script = { name, gen, priority, action, score };
+    this.script = { name, gen, priority, action, score, habitBefore: this.habits.measure(name,this) };
     this.intentPhase = null;
     this.dailyCue = null;
+    this.rare.active = null;
   }
 
   endScript() {
@@ -263,6 +271,7 @@ export class Pet {
     this.script = null;
     this.intentPhase = null;
     this.dailyCue = null;
+    this.rare.active = null;
   }
 
   bestAction(c) {
@@ -271,7 +280,7 @@ export class Pet {
       if ((this.cooldowns[a.name] || 0) > this.time) continue;
       if (a.can && !a.can(this, c)) continue;
       const repeats = this.recent.filter(n => n === a.name).length;
-      const u = a.score(this, c) + this.brain.bias(a.name) + this.rng.gauss() * 0.08 - 0.12 * repeats;
+      const u = a.score(this, c) + this.brain.bias(a.name) + this.habits.bias(a.name) + this.rng.gauss() * 0.08 - 0.12 * repeats;
       if (!best || u > best.u) best = { action: a, u };
     }
     return best;
@@ -306,6 +315,7 @@ export class Pet {
         if (!this.script) return;
       }
       if (!this.script.gen.next().done) return;
+      if(this.script.action)this.habits.complete(this.script.name,this.script.habitBefore,this);
       this.endScript();
     }
   }
