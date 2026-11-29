@@ -90,6 +90,10 @@ Approved Daily Art: 42 импортированные позы, 10 треков,
 безопасный визуальный перекат, 161/161 тестов.
 Запуск tools/preview-daily.cmd. См. docs/reports/APPROVED_DAILY_REPORT.md.
 Ручная художественная приёмка, Performance и Release открыты.
+Visual Polish: выравнивание размеров и крайних кадров,
+привязка предметов к силуэту, увеличенный предпросмотр,
+166/166 тестов. Запуск tools/preview-polished.cmd.
+См. docs/reports/VISUAL_POLISH_REPORT.md.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

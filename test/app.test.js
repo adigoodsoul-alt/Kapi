@@ -138,3 +138,15 @@ test('starts with approved daily artwork and the combined preview', { timeout: 9
     assert.doesNotMatch(out,/сбой в/i,out);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('starts with polished artwork, frame attachments and the combined preview', { timeout: 90000 }, async () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kapi-polished-app-'));
+  try{
+    const {code,out,err}=await runApp(buildMasterPreview(path.join(dir,'sprites'),{polished:true}),5,true);
+    assert.equal(code,0);
+    assert.match(out,/selftest ok/,out+'\n'+err);
+    assert.match(out,/спрайты: всё в порядке/);
+    assert.doesNotMatch(err,CRASH,err);
+    assert.doesNotMatch(out,/сбой в/i,out);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});

@@ -5,6 +5,7 @@ import { Animator, previewPeriod } from '../render/animator.js';
 import { SpriteBank } from '../render/sprites.js';
 import {drawProp,previewProp} from '../render/props.js';
 import {previewEmotions} from '../render/emotions.js';
+import {previewGeometry} from '../render/frame-geometry.js';
 
 const bank = new SpriteBank();
 const cards = [];
@@ -44,9 +45,10 @@ function build() {
     const stage = document.createElement('div');
     stage.className = 'stage';
     const canvas = document.createElement('canvas');
-    const scale = a.variants ? previewScale(biggestVariant(a)) : previewScale(a);
-    canvas.width = 190;
-    canvas.height = 120;
+    const geometry=previewGeometry(a.variants?biggestVariant(a):a,set.scale);
+    const {scale,baseY}=geometry;
+    canvas.width = geometry.width;
+    canvas.height = geometry.height;
     stage.append(canvas);
 
     const meta = document.createElement('div');
@@ -75,7 +77,7 @@ function build() {
     const animator = new Animator();
     animator.apply(set);
     animator.update(name, 0, 0);
-    cards.push({ ctx: canvas.getContext('2d'), animator, name, scale, canvas,
+    cards.push({ ctx: canvas.getContext('2d'), animator, name, scale, canvas,baseY,
       elapsed: 0, serial: 0, period: name==='living_butterfly'?4.6:previewPeriod(a) });
   }
 
@@ -87,11 +89,6 @@ function build() {
 function biggestVariant(group) {
   return group.variants.map(v => set.animations[v.name]).filter(Boolean)
     .sort((a, b) => b.frameW * b.frameH - a.frameW * a.frameH)[0];
-}
-
-function previewScale(a) {
-  if (!a) return 1;
-  return Math.max(1, Math.min(set.scale, Math.floor(170 / a.frameW), Math.floor(110 / a.frameH)));
 }
 
 let last = performance.now();
@@ -119,10 +116,11 @@ function tick(now) {
     const a = view.anim;
     const w = a.frameW * card.scale, h = a.frameH * card.scale;
     ctx.drawImage(img, view.frame * a.frameW, 0, a.frameW, a.frameH,
-      Math.round((card.canvas.width - w) / 2), card.canvas.height - h, w, h);
-    drawProp(ctx,previewProp(view,card.elapsed),card.canvas.width/2,card.canvas.height,1,card.scale);
-    for(const effect of previewEmotions(view,bank.box(a,view.frame),card.elapsed,set.emotionEffects))
-      drawProp(ctx,effect,card.canvas.width/2,card.canvas.height,1,card.scale);
+      Math.round((card.canvas.width - w) / 2), card.baseY - h, w, h);
+    const frameBox=bank.box(a,view.frame);
+    drawProp(ctx,previewProp(view,card.elapsed,frameBox),card.canvas.width/2,card.baseY,1,card.scale);
+    for(const effect of previewEmotions(view,frameBox,card.elapsed,set.emotionEffects))
+      drawProp(ctx,effect,card.canvas.width/2,card.baseY,1,card.scale);
   }
   if (!reportedReady && cards.length) {
     reportedReady = true;

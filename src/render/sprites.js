@@ -1,3 +1,4 @@
+import {measureFrame} from './frame-geometry.js';
 // Loading sprite sheets in a renderer process, plus the opaque box of each
 // frame (used to decide whether the cursor is really on the pet).
 
@@ -48,17 +49,7 @@ export class SpriteBank {
     const boxes = [];
     for (let f = 0; f < anim.frames; f++) {
       const data = ctx.getImageData(f * anim.frameW, 0, anim.frameW, anim.frameH).data;
-      let x0 = anim.frameW, y0 = anim.frameH, x1 = -1, y1 = -1;
-      for (let y = 0; y < anim.frameH; y++) {
-        for (let x = 0; x < anim.frameW; x++) {
-          if (data[(y * anim.frameW + x) * 4 + 3] < 16) continue;
-          if (x < x0) x0 = x;
-          if (x > x1) x1 = x;
-          if (y < y0) y0 = y;
-          if (y > y1) y1 = y;
-        }
-      }
-      boxes.push(x1 < 0 ? { x: 0, y: 0, w: 0, h: 0 } : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 });
+      boxes.push(measureFrame(data,anim.frameW,anim.frameH,this.set?.alignedProps===true));
     }
     this.boxes.set(anim.file, boxes);
   }

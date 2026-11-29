@@ -187,9 +187,10 @@ function tick() {
   const x = pet.prevX + (pet.x - pet.prevX) * alpha;
   const y = pet.prevY + (pet.y - pet.prevY) * alpha;
 
-  const prop=propHint(pet,view,quiet);
+  const frameBox=bank.box(view.anim,view.frame);
+  const prop=propHint(pet,view,quiet,frameBox);
   const encounter=encounterProp(pet,quiet);
-  const effects=emotions.sample(pet,view,bank.box(view.anim,view.frame),quiet,bank.set?.emotionEffects);
+  const effects=emotions.sample(pet,view,frameBox,quiet,bank.set?.emotionEffects);
   const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${pet.facing}:${debug}:${prop?.key??''}:${encounter?.key??''}:${effects.map(e=>e.key).join(',')}`;
   if (key !== lastKey) {
     lastKey = key;

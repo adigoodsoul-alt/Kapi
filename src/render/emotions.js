@@ -41,7 +41,7 @@ export function emotionLayers(cue,age,view,box){
   const t=cue==='zzz'?age%18:age;
   const duration=cue==='zzz'?2.4:cue==='heart'?1.8:1.2;
   if(t>=duration)return [];
-  const a=view.anim,head=box.x+box.w*.72-a.frameW/2,top=box.y-a.frameH;
+  const a=view.anim,head=(box.head?.x??box.x+box.w*.72)-a.frameW/2,top=box.y-a.frameH;
   const rows=shapes[cue],w=Math.max(...rows.map(r=>r.length));
   const rise=cue==='heart'||cue==='zzz'?Math.floor(t*3):0;
   const result=[{rows,x:Math.round(head-w/2),y:top-rows.length-2-rise,upright:cue==='zzz'||cue==='shock',key:cue+':'+rise+':'+box.x+':'+box.y}];

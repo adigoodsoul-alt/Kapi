@@ -63,3 +63,7 @@ Approved Daily Art: умывание, перенос, игра, перекат, 
 161/161 тестов. См. docs/reports/APPROVED_DAILY_REPORT.md.
 Следующий приоритет — проверка живого preview-daily и
 недостающих поз, затем Performance и Release.
+Visual Polish: уменьшены скачки площади rest/walk и sit,
+согласованы крайние кадры переходов и привязка предметов,
+166/166 тестов. Изолированный tools/preview-polished.cmd.
+См. docs/reports/VISUAL_POLISH_REPORT.md. Живая приёмка открыта.

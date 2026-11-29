@@ -38,18 +38,23 @@ export function encounterProp(pet,quiet=false){
   }
   return null;
 }
-export function propHint(pet,view,quiet=false){
+export function propHint(pet,view,quiet=false,box=null){
   if(quiet||pet.mode!=='ground')return null;
   const name=view.anim?.name;
   if(name==='living_chew'&&pet.state==='eat'){
     const stage=pet.dailyCue==='mealLast'?2:pet.dailyCue==='mealSmall'?1:0;
-    return {rows:melon[stage],x:12,y:-melon[stage].length,key:'melon:'+stage};
+    const x=Number.isFinite(box?.muzzleX)?Math.round(box.muzzleX-view.anim.frameW/2-5):12;
+    return {rows:melon[stage],x,y:-melon[stage].length,key:'melon:'+stage+':'+x};
   }
   const active=pet.rare?.active;
   if(!active)return null;
   const age=Math.max(0,pet.time-active.started);
-  if(name==='living_mandarin'&&active.name==='mandarin')
-    return {rows:mandarin,x:4+Math.round(Math.sin(age*3)),y:-38,key:'orange:'+Math.round(Math.sin(age*3))};
+  if(name==='living_mandarin'&&active.name==='mandarin'){
+    const wobble=Math.round(Math.sin(age*3));
+    const x=box?.head?Math.round(box.head.x-view.anim.frameW/2-mandarin[0].length/2)+wobble:4+wobble;
+    const y=box?.head?box.head.y-view.anim.frameH-mandarin.length+1:-38;
+    return {rows:mandarin,x,y,key:'orange:'+x+':'+y};
+  }
   if(name==='living_butterfly'&&active.name==='butterfly'){
     const x=26+Math.round(7*Math.sin(age*2)),y=-36+Math.round(5*Math.sin(age*3));
     const f=Math.floor(age*8)%2;
@@ -59,14 +64,14 @@ export function propHint(pet,view,quiet=false){
     return {rows:tub,x:-25,y:-14,key:'bath'};
   return null;
 }
-export function previewProp(view,time){
+export function previewProp(view,time,box=null){
   const name=view.anim?.name;
   const rare={living_mandarin:'mandarin',living_bath:'bath',living_butterfly:'butterfly'}[name];
   if(!rare&&name!=='living_chew')return null;
   const age=time%6;
   return propHint({mode:'ground',state:'eat',time:age,
     dailyCue:age>=4?'mealLast':age>=2?'mealSmall':null,
-    rare:{active:rare?{name:rare,started:0}:null}},view);
+    rare:{active:rare?{name:rare,started:0}:null}},view,false,box);
 }
 export function drawProp(ctx,prop,sx,sy,facing,scale,origin={x:0,y:0}){
   if(!prop)return null;
