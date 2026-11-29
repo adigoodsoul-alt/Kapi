@@ -87,6 +87,11 @@ export function buildMasterPreview(destination) {
     fs.copyFileSync(path.join(rareDir, name + '.png'), path.join(out, name + '.png'));
     manifest.animations[name] = {...animation};
   }
+  fs.copyFileSync(path.join(masterDir,'living','living_chew.png'),path.join(out,'living_chew.png'));
+  manifest.animations.living_chew={frames:8,fps:6,loop:true};
+  manifest.animations.living_mandarin={file:'sit.png',frames:4,fps:3,loop:true};
+  manifest.animations.living_bath={file:'sit.png',frames:4,fps:3,loop:true};
+  manifest.animations.living_butterfly={file:'alert.png',frames:5,fps:5,loop:false};
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
   return out;
 }

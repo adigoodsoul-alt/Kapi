@@ -141,7 +141,7 @@ export class Pet {
     this.think(c);
     this.physics(world, dt);
     this.keepInBounds(world);
-    this.rare.tick(this);
+    this.rare.tick(this,dt);
   }
 
   context(input) {
@@ -370,6 +370,7 @@ export class Pet {
 
   // Turn towards a nearby moving cursor, otherwise glance around now and then.
   attend(faceCursor) {
+    if(this.rare.active?.name==='butterfly'||this.rare.active?.name==='bath')return;
     this.lookTimer -= this.dt;
     if (this.lookTimer > 0) return;
     const c = this.ctx.cursor;

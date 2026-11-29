@@ -13,6 +13,7 @@ import { Animator } from '../render/animator.js';
 import { SpriteBank } from '../render/sprites.js';
 import { Renderer } from '../render/renderer.js';
 import { MotionClock, motionHint } from '../render/motion.js';
+import {livingHint,propHint} from '../render/props.js';
 
 const api = window.kapi;
 const renderer = new Renderer(document.getElementById('scene'));
@@ -175,18 +176,19 @@ function tick() {
   if (press && press.moved && sense.cursor) grab = { x: sense.cursor.x, y: sense.cursor.y };
 
   const alpha = loop.advance(elapsed);
-  const hint = motionHint(pet, bank.set) || expression(pet);
+  const hint = livingHint(pet,motionHint(pet, bank.set) || expression(pet),bank);
   const view = animator.update(pet.state, pet.stateSerial, elapsed,
     hint && bank.image(bank.set?.animations?.[hint]) ? hint : null,
     {distance:motion.distance,scale});
   const x = pet.prevX + (pet.x - pet.prevX) * alpha;
   const y = pet.prevY + (pet.y - pet.prevY) * alpha;
 
-  const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${pet.facing}:${debug}`;
+  const prop=propHint(pet,view,quiet);
+  const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${pet.facing}:${debug}:${prop?.key??''}`;
   if (key !== lastKey) {
     lastKey = key;
     if (debug) { renderer.clearAll(); renderer.drawWorld(world); } else renderer.clear();
-    const box = renderer.drawPet(view, x, y, pet.facing, scale, bank);
+    const box = renderer.drawPet(view, x, y, pet.facing, scale, bank, prop);
     if (!reportedReady) {
       reportedReady = true;
       api.ready();

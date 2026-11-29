@@ -3,6 +3,7 @@
 
 import { Animator, previewPeriod } from '../render/animator.js';
 import { SpriteBank } from '../render/sprites.js';
+import {drawProp,previewProp} from '../render/props.js';
 
 const bank = new SpriteBank();
 const cards = [];
@@ -74,7 +75,7 @@ function build() {
     animator.apply(set);
     animator.update(name, 0, 0);
     cards.push({ ctx: canvas.getContext('2d'), animator, name, scale, canvas,
-      elapsed: 0, serial: 0, period: previewPeriod(a) });
+      elapsed: 0, serial: 0, period: name==='living_butterfly'?4.6:previewPeriod(a) });
   }
 
   showProblems();
@@ -118,6 +119,7 @@ function tick(now) {
     const w = a.frameW * card.scale, h = a.frameH * card.scale;
     ctx.drawImage(img, view.frame * a.frameW, 0, a.frameW, a.frameH,
       Math.round((card.canvas.width - w) / 2), card.canvas.height - h, w, h);
+    drawProp(ctx,previewProp(view,card.elapsed),card.canvas.width/2,card.canvas.height,1,card.scale);
   }
   if (!reportedReady && cards.length) {
     reportedReady = true;

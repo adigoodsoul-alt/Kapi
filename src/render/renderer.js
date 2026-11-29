@@ -4,6 +4,7 @@
 // Only the rectangle the pet occupied last frame is cleared, so a full-screen
 // transparent window costs almost nothing to keep up to date.
 
+import {drawProp} from './props.js';
 const PLACEHOLDER = { w: 60, h: 34 };
 // The grab area is a little larger than the drawing: aiming at a walking
 // capybara pixel-perfectly is no fun.
@@ -41,7 +42,7 @@ export class Renderer {
 
   // view: { anim, frame, missing }; x,y: anchor (feet centre) in screen px.
   // Returns the opaque box of what was drawn, in screen pixels.
-  drawPet(view, x, y, facing, scale, bank) {
+  drawPet(view, x, y, facing, scale, bank, prop = null) {
     const ctx = this.ctx;
     const sx = Math.round(x - this.origin.x), sy = Math.round(y - this.origin.y);
     const img = bank.image(view.anim);
@@ -61,6 +62,12 @@ export class Renderer {
       : { x: 0, y: 0, w: a.frameW, h: a.frameH };
     const rect = { x: dx + local.x * scale, y: dy + local.y * scale, w: local.w * scale, h: local.h * scale };
     this.dirty = { x: dx, y: dy, w, h };
+    const layer=drawProp(ctx,prop,sx,sy,facing,scale);
+    if(layer){
+      const left=Math.min(dx,layer.x),top=Math.min(dy,layer.y);
+      this.dirty={x:left,y:top,w:Math.max(dx+w,layer.x+layer.w)-left,
+        h:Math.max(dy+h,layer.y+layer.h)-top};
+    }
     return {
       x: rect.x + this.origin.x - GRAB_PAD, y: rect.y + this.origin.y - GRAB_PAD,
       w: rect.w + GRAB_PAD * 2, h: rect.h + GRAB_PAD * 2,

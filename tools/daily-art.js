@@ -72,6 +72,15 @@ export const dailyAnimations={
   daily_wary:{frames:4,fps:5,loop:false},
   daily_delight:{frames:6,fps:5,loop:false},
 };
+export function writeLivingChew(destination){
+  const idle=frame('canonical_idle'),lowered=shiftHead(idle,5);
+  const poses=[idle,shiftHead(idle,2),mouth(lowered,1,46,51),
+    mouth(lowered,2,46,51),mouth(shiftHead(idle,2),1,46,49),idle,mouth(idle,1),idle];
+  const sheet=new PNG({width:64*poses.length,height:64});
+  poses.forEach((p,i)=>PNG.bitblt(p,sheet,0,0,64,64,64*i,0));
+  fs.mkdirSync(path.dirname(destination),{recursive:true});
+  fs.writeFileSync(destination,PNG.sync.write(sheet));
+}
 export function writeDailySheets(){
   const idle=frame('canonical_idle'),sit=frame('rest/sit');
   const lowered=shiftHead(idle,5),pleased=frame('affection',2);
@@ -100,6 +109,11 @@ export function writeDailySheets(){
   }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  writeDailySheets();
-  console.log('Daily: 10 sheets, 62 frames.');
+  if(process.argv[2]==='--living'){
+    writeLivingChew(path.join(master,'living','living_chew.png'));
+    console.log('Living: 8 body-only chewing frames.');
+  }else{
+    writeDailySheets();
+    console.log('Daily: 10 sheets, 62 frames.');
+  }
 }

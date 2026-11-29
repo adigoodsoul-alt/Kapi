@@ -1,0 +1,72 @@
+// Small independent pixel-art layers. Coordinates are relative to the
+// feet anchor, in sprite pixels. Props never participate in hit testing.
+const colors={o:'#29170d',d:'#744021',f:'#dc894f',h:'#efa567',r:'#e16b63',
+  g:'#477a49',l:'#a2ba72',w:'#fff4df',b:'#547f99',a:'#8bc5c8',t:'#9a6745'};
+const melon=[
+  ['....o.......','...oro......','..orrro.....','.orrorrro...','orrrrorrrro.','orrrrrrrrrro','.lllllllllo','..ggggggggo.','...ooooooo..'],
+  ['...ooo......','..orrrroo...','.orrrrrrrro.','orrrrrrrrrro','.lllllllllo','..ggggggggo.','...ooooooo..'],
+  ['....oooo....','...ollllo...','...oggggo...','....oooo....'],
+];
+const mandarin=['...gg...','..olgo..','.ohhhho.','ohffffdo','ohffffdo','.oddddo.','..oooo..'];
+const butterfly=[
+  ['rr...rr','rhr.rhr','.rrdrr.','..odo..','..o.o..'],
+  ['.r...r.','.hr.rh.','..rdr..','..odo..','..o.o..'],
+];
+const tub=Array.from({length:14},(_,y)=>{
+  const inset=y===0||y===13?4:y===1||y>=11?3:y>=8?2:1;
+  return Array.from({length:50},(_,x)=>{
+    if(x<inset||x>=50-inset)return '.';
+    if(x===inset||x===49-inset||y===0||y===3||y===13)return 'o';
+    if(y<3)return (x+y)%11===0?'w':'a';
+    if(y===5||y===10)return 'd';
+    return x%7===0?'d':y===4?'h':'t';
+  }).join('');
+});
+export function livingHint(pet,hint,bank){
+  const living=pet.state==='eat'?'living_chew':
+    {rare_mandarin:'living_mandarin',rare_butterfly:'living_butterfly',rare_bath:'living_bath'}[hint];
+  return living&&bank.image(bank.set?.animations?.[living])?living:hint;
+}
+export function propHint(pet,view,quiet=false){
+  if(quiet||pet.mode!=='ground')return null;
+  const name=view.anim?.name;
+  if(name==='living_chew'&&pet.state==='eat'){
+    const stage=pet.dailyCue==='mealLast'?2:pet.dailyCue==='mealSmall'?1:0;
+    return {rows:melon[stage],x:12,y:-melon[stage].length,key:'melon:'+stage};
+  }
+  const active=pet.rare?.active;
+  if(!active)return null;
+  const age=Math.max(0,pet.time-active.started);
+  if(name==='living_mandarin'&&active.name==='mandarin')
+    return {rows:mandarin,x:4+Math.round(Math.sin(age*3)),y:-38,key:'orange:'+Math.round(Math.sin(age*3))};
+  if(name==='living_butterfly'&&active.name==='butterfly'){
+    const x=26+Math.round(7*Math.sin(age*2)),y=-36+Math.round(5*Math.sin(age*3));
+    const f=Math.floor(age*8)%2;
+    return {rows:butterfly[f],x,y,key:'fly:'+x+':'+y+':'+f};
+  }
+  if(name==='living_bath'&&active.name==='bath')
+    return {rows:tub,x:-25,y:-14,key:'bath'};
+  return null;
+}
+export function previewProp(view,time){
+  const name=view.anim?.name;
+  const rare={living_mandarin:'mandarin',living_bath:'bath',living_butterfly:'butterfly'}[name];
+  if(!rare&&name!=='living_chew')return null;
+  const age=time%6;
+  return propHint({mode:'ground',state:'eat',time:age,
+    dailyCue:age>=4?'mealLast':age>=2?'mealSmall':null,
+    rare:{active:rare?{name:rare,started:0}:null}},view);
+}
+export function drawProp(ctx,prop,sx,sy,facing,scale){
+  if(!prop)return null;
+  const w=Math.max(...prop.rows.map(r=>r.length));
+  const x=sx+(facing<0?-prop.x-w:prop.x)*scale;
+  const y=sy+prop.y*scale;
+  for(let j=0;j<prop.rows.length;j++)for(let i=0;i<prop.rows[j].length;i++){
+    const c=colors[prop.rows[j][i]];
+    if(!c)continue;
+    ctx.fillStyle=c;
+    ctx.fillRect(x+(facing<0?w-1-i:i)*scale,y+j*scale,scale,scale);
+  }
+  return {x,y,w:w*scale,h:prop.rows.length*scale};
+}
