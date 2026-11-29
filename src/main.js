@@ -22,12 +22,20 @@ import { CaretWatchdog } from './sense/caret-watchdog.js';
 import { MouseCapture } from './sense/mouse-capture.js';
 import { GetWindowRect, GetAsyncKeyState } from './sense/win32.js';
 import {RecoveryBudget} from './render/recovery-budget.js';
+import {resolveProfileSprites} from './render/profile-sprites.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let spritesDir = process.env.KAPI_SPRITES ? path.resolve(process.env.KAPI_SPRITES) : path.join(root, 'sprites');
 // Switches for tests and for looking at things by hand; the tray is the
 // interface for everything else.
 const selfTest = Number(process.env.KAPI_SELFTEST || 0);
+const releaseCandidate=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).kapiReleaseCandidate===true;
+// RC must never pick up the installed 1.0 profile by default.
+if(releaseCandidate&&!process.argv.some(a=>a==='--user-data-dir'||a.startsWith('--user-data-dir='))){
+  const profile=path.join(app.getPath('appData'),'kapi-rc1');
+  fs.mkdirSync(profile,{recursive:true});
+  app.setPath('userData',profile);
+}
 
 let overlay = null, preview = null, tray = null, sensors = null, spriteWatcher = null;
 const ownWindows = new Set(); // our own windows are not shelves
@@ -47,25 +55,13 @@ let quitting=false;
 // administrator rights, it survives updates, and hot reload still works.
 function resolveSpritesDir() {
   if (process.env.KAPI_SPRITES || !app.isPackaged) return spritesDir;
-  const source = spritesDir; // the copy that came with the installer
-  const mine = path.join(app.getPath('userData'), 'sprites');
-  try {
-    if (!fs.existsSync(path.join(mine, 'manifest.json'))) {
-      fs.mkdirSync(mine, { recursive: true });
-      for (const f of fs.readdirSync(source)) fs.copyFileSync(path.join(source, f), path.join(mine, f));
-      console.log(`спрайты скопированы в ${mine} — правьте там`);
-    }
-    return mine;
-  } catch (e) {
-    console.log(`не вышло положить спрайты в профиль (${e.message}) — читаю из установленной папки`);
-    return source;
-  }
+  return resolveProfileSprites(spritesDir,app.getPath('userData'));
 }
 
 // Start with Windows, once, on the first run after installation. If the user
 // turns it off in the tray afterwards, we never turn it back on.
 function setupAutostart() {
-  if (!app.isPackaged) return;
+  if (!app.isPackaged||selfTest||releaseCandidate) return;
   const flag = path.join(app.getPath('userData'), 'autostart.json');
   if (fs.existsSync(flag)) return;
   try {
@@ -418,6 +414,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 app.whenReady().then(() => {
+  if(selfTest)console.log('selftest packaged='+app.isPackaged+' version='+app.getVersion());
   spritesDir = resolveSpritesDir();
   setupAutostart();
   personality = loadPersonality();

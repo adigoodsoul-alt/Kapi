@@ -109,6 +109,11 @@ Final Stability Audit: восстановление renderer с ограниче
 180 с живого запуска UIA, 89/89 выборок, exit 0.
 См. docs/reports/FINAL_STABILITY_REPORT.md. RC pipeline,
 живая визуальная приёмка и многочасовой GUI soak открыты.
+RC1: отдельная автономная сборка Windows x64 2.0.0-rc.1,
+59 именованных анимаций, 181/181 тестов, два упакованных
+запуска fresh/legacy PASS с UIA. Профиль kapi-rc1, без
+автоматического автозапуска. Установщик не собран.
+См. docs/reports/RC1_REPORT.md.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

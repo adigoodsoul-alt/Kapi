@@ -80,3 +80,8 @@ Final Stability Audit: восстановление renderer после сбоя
 178/178 тестов. См. docs/reports/FINAL_STABILITY_REPORT.md.
 Текущий package.json 1.0.0 и sprites не заменены; RC должен
 отдельно подключить polished и сохранить пользовательские ресурсы.
+RC1: tools/build-rc.cmd создаёт отдельную автономную сборку
+с polished, tools/test-rc.cmd проверяет упакованный EXE.
+181/181 регрессий, fresh/legacy PASS. Исходная версия 1.0.0
+и старые ресурсы сохранены; профиль RC отдельный.
+См. docs/reports/RC1_REPORT.md.
