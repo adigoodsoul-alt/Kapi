@@ -25,6 +25,7 @@ let windows = [], icons = [], typing = null;
 let press = null, grab = null, poke = false, click = null, hovered = false;
 let hitBox = null, lastKey = '', lastT = 0, lastRate = null;
 let reportedReady = false;
+let nextMemory = 0, lastTrust = null;
 
 const dpr = () => window.devicePixelRatio || 1;
 const toWorld = e => ({ x: layout.overlay.x + e.clientX * dpr(), y: layout.overlay.y + e.clientY * dpr() });
@@ -83,7 +84,7 @@ function applySprites({ set, baseUrl, version }) {
 
 api.onInit(init => {
   world = new World({ w: 180, h: 100 });
-  pet = new Pet({ personality: init.personality, body: { w: 180, h: 100 } });
+  pet = new Pet({ personality: init.personality, memory: init.memory, seed: init.seed, body: { w: 180, h: 100 } });
   debug = init.debug;
   applyLayout({ monitors: init.monitors, overlay: init.overlay });
   applySprites(init.sprites);
@@ -112,6 +113,12 @@ function step(dt) {
   });
   poke = false;
   click = null;
+  // Persist aggregates, not sensor snapshots or event history.
+  if (pet.time >= nextMemory || pet.brain.trust !== lastTrust) {
+    nextMemory = pet.time + 10;
+    lastTrust = pet.brain.trust;
+    api.memory(pet.brain.snapshot());
+  }
 }
 
 // A bug in the simulation must not leave her frozen on screen forever: report

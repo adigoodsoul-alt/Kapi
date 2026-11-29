@@ -14,7 +14,7 @@ const root = path.resolve('.');
 // Our own failures, as opposed to Chromium's usual chatter about GPU caches.
 const CRASH = /Uncaught|TypeError|ReferenceError|SyntaxError|Unhandled|not a function|cannot read/i;
 
-function runApp(spritesDir, seconds = 4, preview = false) {
+function runApp(spritesDir, seconds = 4, preview = false, memory = null) {
   return new Promise((resolve, reject) => {
     const env = { ...process.env, KAPI_SPRITES: spritesDir, KAPI_SELFTEST: String(seconds) };
     // Some terminals export this; it would run Electron as plain Node.
@@ -24,13 +24,20 @@ function runApp(spritesDir, seconds = 4, preview = false) {
     // Own profile: do not touch the real personality, and do not fight a
     // running copy of the pet over the browser cache directory.
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kapi-profile-'));
+    const memoryFile = path.join(profile, 'brain-memory.json');
+    if (memory) fs.writeFileSync(memoryFile, JSON.stringify(memory));
     const child = spawn(electron, ['.', `--user-data-dir=${profile}`], { cwd: root, env, windowsHide: true });
     let out = '', err = '';
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { err += d; });
     const timer = setTimeout(() => { child.kill(); reject(new Error(`app did not exit\n${out}\n${err}`)); }, (seconds + 40) * 1000);
     child.on('error', reject);
-    child.on('exit', code => { clearTimeout(timer); resolve({ code, out, err }); });
+    child.on('exit', code => {
+      clearTimeout(timer);
+      let savedMemory = null;
+      try { savedMemory = JSON.parse(fs.readFileSync(memoryFile, 'utf8')); } catch { /* reported by test */ }
+      resolve({ code, out, err, savedMemory });
+    });
   });
 }
 
@@ -66,10 +73,15 @@ test('starts with a manifest full of mistakes', { timeout: 90_000 }, async () =>
 });
 
 test('starts with the real sprites and opens the animation preview', { timeout: 90000 }, async () => {
-  const { code, out, err } = await runApp(path.join(root, 'sprites'), 5, true);
+  const { code, out, err, savedMemory } = await runApp(path.join(root, 'sprites'), 5, true,
+    { version: 1, trust: 0.72, rest: [60, 0, 0], extra: 'discard' });
   assert.match(out, /selftest ok/, `app did not reach the end\n${out}\n${err}`);
   assert.equal(code, 0);
   assert.match(out, /спрайты: всё в порядке/);
   assert.doesNotMatch(err, CRASH, err);
   assert.doesNotMatch(out, /сбой в/i, out);
+  assert.deepEqual(Object.keys(savedMemory).sort(), ['rest', 'trust', 'version']);
+  assert.equal(savedMemory.version, 1);
+  assert.equal(savedMemory.trust, 0.72);
+  assert.ok(savedMemory.rest[0] >= 50);
 });

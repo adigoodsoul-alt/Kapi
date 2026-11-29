@@ -8,6 +8,7 @@ import { makeRng } from './rng.js';
 import { alertness, isNight } from './rhythm.js';
 import { initialNeeds, updateNeeds } from './needs.js';
 import { ACTIONS, fall, dragged, scared, poked, nap } from './actions.js';
+import { Brain } from './brain.js';
 
 export const GRAVITY = 2600;
 const MAX_FALL_SPEED = 2400;
@@ -22,12 +23,13 @@ const JUMP_VX = 900;
 const PRIORITY = { dragged: 100, fall: 90, scared: 50, poked: 40, nightSleep: 30 };
 
 export class Pet {
-  constructor({ personality, seed, body = { w: 180, h: 100 }, oneShot = {} } = {}) {
+  constructor({ personality, memory, seed, body = { w: 180, h: 100 }, oneShot = {} } = {}) {
     this.persona = personality || { shyness: 0.5, laziness: 0.5, curiosity: 0.5, playfulness: 0.5 };
     this.rng = makeRng(seed ?? this.persona.seed ?? 1);
     this.body = body;
     this.oneShot = { wake: 0.8, land: 0.35, ...oneShot };
     this.needs = initialNeeds(this.rng);
+    this.brain = new Brain(memory);
 
     this.x = 0; this.y = 0; this.prevX = 0; this.prevY = 0;
     this.vx = 0; this.vy = 0; this.facing = 1;
@@ -106,6 +108,7 @@ export class Pet {
     const c = (this.ctx = this.context(input));
     this.followSupport(world);
     this.senseCursor(c, dt);
+    this.brain.tick(this, dt);
     updateNeeds(this.needs, {
       state: this.state, asleep: this.asleep, persona: this.persona, alert: c.alert,
       cursorNear: this.time - this.lastCursorNear < 0.5,
@@ -178,6 +181,7 @@ export class Pet {
 
     if (c.poke && pri < PRIORITY.poked) {
       const wasAsleep = this.asleep;
+      this.brain.contact(wasAsleep ? 'wake' : 'pat');
       return this.start('poked', poked(this, wasAsleep), PRIORITY.poked);
     }
 
@@ -186,11 +190,13 @@ export class Pet {
     const p = this.persona, cur = c.cursor;
     if (!c.hovered && pri < PRIORITY.scared && this.time > this.scareUntil) {
       const radius = this.body.w * 1.1 + 150 * p.shyness;
-      const limit = 2200 * (1.35 - 0.8 * p.shyness) * (1 + this.habituation) * (this.asleep ? 1.8 : 1);
+      const limit = 2200 * (1.35 - 0.8 * p.shyness) * (1 + this.habituation) * (this.asleep ? 1.8 : 1)
+        * (1 + 0.35 * (this.brain.trust - 0.5)) * (1 - 0.12 * this.brain.stress);
       const rush = cur && cur.dist < radius && cur.speed > limit;
       const click = c.click && Math.hypot(c.click.x - this.x, c.click.y - (this.y - this.body.h / 2)) < radius * 0.8
         && this.rng.chance(0.4 + 0.5 * p.shyness);
       if (rush || click) {
+        this.brain.startled();
         this.habituation += 0.4;
         this.scareUntil = this.time + 2.5;
         const wasAsleep = this.asleep;
@@ -227,7 +233,7 @@ export class Pet {
       if ((this.cooldowns[a.name] || 0) > this.time) continue;
       if (a.can && !a.can(this, c)) continue;
       const repeats = this.recent.filter(n => n === a.name).length;
-      const u = a.score(this, c) + this.rng.gauss() * 0.08 - 0.12 * repeats;
+      const u = a.score(this, c) + this.brain.bias(a.name) + this.rng.gauss() * 0.08 - 0.12 * repeats;
       if (!best || u > best.u) best = { action: a, u };
     }
     return best;

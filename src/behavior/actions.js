@@ -93,16 +93,21 @@ export function* pester(pet) {
     if (hop) { if (!(yield* jumpTo(pet, hop))) return; }
     else if (up) { if (!(yield* climb(pet, up))) return; }
   }
-  for (let t = 0, gone = 0; t < 40 && gone < 3; t += pet.dt) {
+  for (let t = 0, gone = 0; t < 24 && gone < 3; t += pet.dt) {
     if (pet.mode !== 'ground') return;
-    const spot = pet.ctx.typing;
+    const spot = pet.ctx.idleSec < 10 ? pet.ctx.typing : null;
     gone = spot ? 0 : gone + pet.dt;
     const x = !spot ? null : spot.kind === 'caret' ? spot.x : spot.area.x + spot.area.w / 2;
     if (x === null || Math.abs(x - pet.x) < 45) {
       pet.setState('idle');
-      pet.facing = Math.sign(x - pet.x) || pet.facing;
+      if (x !== null) pet.facing = Math.sign(x - pet.x) || pet.facing;
     } else {
-      stepToward(pet, x - Math.sign(x - pet.x) * 30, 'walk');
+      // Reaching the edge of a short shelf is still an arrival, even when
+      // the caret is beyond it. Do not keep walking in place.
+      if (stepToward(pet, x - Math.sign(x - pet.x) * 30, 'walk')) {
+        pet.setState('idle');
+        pet.facing = Math.sign(x - pet.x) || pet.facing;
+      }
     }
     yield;
   }
@@ -160,6 +165,7 @@ export function* dragged(pet) {
     pet.x = p.x; pet.y = p.y;
     yield;
   }
+  pet.brain.contact(Math.hypot(vx, vy) > 800 ? 'rough' : 'gentle');
   pet.startFalling(vx, vy);
 }
 
@@ -211,6 +217,20 @@ export const ACTIONS = [
     name: 'sit', cooldown: 8, interruptible: true,
     score: (p, c) => 0.12 + 0.25 * (1 - p.needs.energy) + 0.3 * p.persona.laziness + 0.15 * (1 - c.alert),
     *run(p) { yield* hold(p, 'sit', p.rng.range(4, 14)); },
+  },
+  {
+    name: 'returnToRest', cooldown: 100,
+    can: p => {
+      const x = p.brain.favorite(p.support);
+      return x !== null && Math.abs(x - p.x) > 100 && Math.abs(x - p.x) <= 1500
+        && (p.needs.energy < 0.5 || p.brain.stress > 0.35);
+    },
+    score: p => 0.24 + 0.40 * (1 - p.needs.energy) + 0.45 * p.brain.stress,
+    *run(p) {
+      const x = p.brain.favorite(p.support);
+      if (x === null || !(yield* walkTo(p, x))) return;
+      yield* hold(p, 'sit', p.rng.range(5, 15));
+    },
   },
   {
     name: 'nap', cooldown: 60,
@@ -298,6 +318,7 @@ export const ACTIONS = [
   },
   {
     name: 'eat', cooldown: 50, interruptible: true,
+    can: p => p.brain.hunger > 0.15,
     score: (p, c) => 0.14 + 0.25 * (1 - p.needs.energy) * c.alert + 0.1 * p.needs.boredom,
     *run(p) { yield* hold(p, 'eat', p.rng.range(4, 10), { look: false }); },
   },
@@ -311,8 +332,8 @@ export const ACTIONS = [
   {
     // Once she decides to get in the way she sticks with it: swapping this
     // out halfway is what made her look reluctant.
-    name: 'pester', cooldown: 12,
-    can: (p, c) => !!c.typing && c.idleSec < 10,
+    name: 'pester', cooldown: 35,
+    can: (p, c) => !!c.typing && c.idleSec < 10 && p.brain.attentionDebt < 0.65,
     score: (p, c) => 0.55 + 0.4 * p.needs.social + 0.3 * p.needs.boredom
       + 0.25 * p.persona.playfulness - 0.2 * p.persona.shyness
       + (c.typing.kind === 'caret' ? 0.45 : c.typing.kind === 'field' ? 0.35 : 0.1),

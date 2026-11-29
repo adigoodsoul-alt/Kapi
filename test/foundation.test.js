@@ -100,6 +100,9 @@ test('24 simulated hours keep needs finite and pet inside the screen', { timeout
     if (i % 60 === 0) {
       assert.ok(world.inBounds(pet.x, pet.y));
       for (const value of Object.values(pet.needs)) assert.ok(Number.isFinite(value) && value >= 0 && value <= 1);
+      for (const value of [pet.brain.trust, pet.brain.joy, pet.brain.stress, pet.brain.hunger, pet.brain.attentionDebt]) {
+        assert.ok(Number.isFinite(value) && value >= 0 && value <= 1);
+      }
     }
   }
 });

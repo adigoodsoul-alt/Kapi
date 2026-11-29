@@ -105,11 +105,14 @@ pet.prevX, prevY   // предыдущий шаг, для интерполяци
 ## Поведение изнутри
 
 ```
-шаг:  followSupport ──► senseCursor ──► updateNeeds ──► interrupts ──► think ──► physics ──► keepInBounds
+шаг:  followSupport ──► senseCursor ──► brain.tick ──► updateNeeds ──► interrupts ──► think ──► physics ──► keepInBounds
 ```
 
 - **Потребности** — четыре числа 0..1: `energy`, `boredom`, `curiosity`,
   `social`. Меняются от времени и от текущего состояния.
+- **Brain 2.0** — голод, стресс, радость, доверие и привычки отдыха.
+  Модель корректирует полезность действий, не заменяя физику и прерывания.
+  Подробнее: [BRAIN.md](BRAIN.md).
 - **Выбор действия** — таблица в [`actions.js`](../src/behavior/actions.js):
   у каждого действия условие входа `can`, полезность `score`, кулдаун и
   сценарий `run` (генератор, один `yield` = один шаг симуляции). Выбирается

@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { loadSprites, formatProblems } from './render/manifest.js';
 import { STATES } from './behavior/states.js';
 import { repairPersonality } from './behavior/personality.js';
+import { MemoryStore } from './behavior/memory-store.js';
 import { Sensors, readMonitorList } from './sense/sensors.js';
 import { CaretWatchdog } from './sense/caret-watchdog.js';
 import { MouseCapture } from './sense/mouse-capture.js';
@@ -28,6 +29,7 @@ const selfTest = Number(process.env.KAPI_SELFTEST || 0);
 let overlay = null, preview = null, tray = null, sensors = null, spriteWatcher = null;
 const ownWindows = new Set(); // our own windows are not shelves
 let sprites = null, version = 0, personality = null;
+let memoryStore = null, memory = null;
 let debug = !!process.env.KAPI_DEBUG, hitBox = null, lastCursor = null, ignoring = true;
 const capture = new MouseCapture();
 let watcher = null, watcherTimer = null, watchTyping = !process.env.KAPI_NO_UIA, hovering = false;
@@ -179,7 +181,7 @@ function createOverlay() {
     overlay.showInactive();
     const layout = placeOverlay();
     overlay.webContents.send('init', {
-      personality, seed: Math.floor(Math.random() * 2 ** 32), debug,
+      personality, memory, seed: selfTest ? 1 : Math.floor(Math.random() * 2 ** 32), debug,
       sprites: spritePayload(), ...layout,
     });
   });
@@ -249,9 +251,10 @@ function openPreview() {
   preview = new BrowserWindow({
     width: 1100, height: 760, title: 'Kapi — анимации',
     backgroundColor: '#14171c',
-    webPreferences: { preload: path.join(root, 'src', 'preload.cjs') },
+    webPreferences: { preload: path.join(root, 'src', 'preload.cjs'), backgroundThrottling: !selfTest },
   });
   preview.setMenuBarVisibility(false);
+  preview.webContents.on('render-process-gone', () => { previewReady = false; });
   preview.loadFile(path.join(root, 'src', 'preview', 'index.html'));
   preview.webContents.once('did-finish-load', () => {
     ownWindows.add(hwndOf(preview));
@@ -355,6 +358,8 @@ app.whenReady().then(() => {
   spritesDir = resolveSpritesDir();
   setupAutostart();
   personality = loadPersonality();
+  memoryStore = new MemoryStore(path.join(app.getPath('userData'), 'brain-memory.json'));
+  memory = memoryStore.load();
   console.log(`личность: ${Object.entries(personality).filter(([k]) => k !== 'seed').map(([k, v]) => `${k} ${v}`).join(', ')}`);
   console.log(`спрайты: ${spritesDir}`);
   reloadSprites();
@@ -394,6 +399,10 @@ app.whenReady().then(() => {
     capture.set(on);
     updateMousePass();
   });
+  ipcMain.on('brain-memory', (e, snapshot) => {
+    if (e.sender !== overlay?.webContents) return;
+    memoryStore.save(snapshot);
+  });
   ipcMain.on('rate', (_e, rate) => sensors?.setRate(rate));
   ipcMain.on('log', (_e, msg) => console.log(String(msg).slice(0, 2000)));
   ipcMain.on('ready', e => {
@@ -401,11 +410,23 @@ app.whenReady().then(() => {
     if (e.sender === preview?.webContents) previewReady = true;
   });
 
-  if (selfTest) setTimeout(() => {
-    if (overlayReady && (!process.env.KAPI_PREVIEW || previewReady)) console.log('selftest ok');
-    else console.error('selftest failed: overlay or requested preview never rendered a frame');
-    app.quit();
-  }, selfTest * 1000);
+  if (selfTest) {
+    const deadline = Date.now() + 20000;
+    const ready = setInterval(() => {
+      if (overlayReady && (!process.env.KAPI_PREVIEW || previewReady)) {
+        clearInterval(ready);
+        setTimeout(() => {
+          if (overlayReady && (!process.env.KAPI_PREVIEW || previewReady)) console.log('selftest ok');
+          else console.error('selftest failed: renderer lost after readiness');
+          app.quit();
+        }, selfTest * 1000);
+      } else if (Date.now() >= deadline) {
+        clearInterval(ready);
+        console.error(`selftest failed: overlay=${overlayReady}, preview=${previewReady}`);
+        app.quit();
+      }
+    }, 100);
+  }
 });
 
 app.on('window-all-closed', () => { /* the tray keeps her alive */ });
