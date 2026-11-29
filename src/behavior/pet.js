@@ -14,6 +14,7 @@ import { Novelty } from './novelty.js';
 import { Habits } from './habits.js';
 import { RareEvents } from './rare.js';
 import { Encounters } from './encounters.js';
+import { Continuity } from './continuity.js';
 import { TerrainMemory, planClimbRoute } from '../world/navigation.js';
 
 export const GRAVITY = 2600;
@@ -39,6 +40,7 @@ export class Pet {
     this.habits = new Habits(this.brain.memory.habits);
     this.rare = new RareEvents(seed ?? this.persona.seed ?? 1);
     this.encounters = new Encounters(seed ?? this.persona.seed ?? 1);
+    this.continuity = new Continuity();
     this.stroke = new StrokeGesture();
     this.presence = new Presence();
     this.novelty = new Novelty();
@@ -125,6 +127,8 @@ export class Pet {
 
     const c = (this.ctx = this.context(input));
     this.habits.observe(c,dt);
+    this.continuity.observe(dt,c.quiet);
+    if(c.quiet&&this.script)this.script.previous=null;
     this.followSupport(world);
     this.novelty.observe(world.shelves, this.time);
     this.terrain.observe(world.shelves, this.time);
@@ -259,11 +263,14 @@ export class Pet {
   }
 
   start(name, gen, priority, action = null, score = 0) {
+    const previous=!this.script&&priority===0&&action&&!this.ctx?.quiet?this.continuity.take(this.time):null;
+    this.continuity.clear();
     this.endScript();
     this.asleep = false;
     this.airborne = false; // whatever interrupted the jump now owns the flight
     if (this.mode === 'climb' && name !== 'dragged') this.startFalling();
-    this.script = { name, gen, priority, action, score, habitBefore: this.habits.measure(name,this) };
+    this.script = { name, gen, priority, action, score, habitBefore: this.habits.measure(name,this),
+      previous, sequenceBefore:this.continuity.measure(name,this) };
     this.intentPhase = null;
     this.dailyCue = null;
     this.rare.active = null;
@@ -286,7 +293,9 @@ export class Pet {
       if ((this.cooldowns[a.name] || 0) > this.time) continue;
       if (a.can && !a.can(this, c)) continue;
       const repeats = this.recent.filter(n => n === a.name).length;
-      const u = a.score(this, c) + this.brain.bias(a.name) + this.brain.moodBias(a.name) + this.habits.bias(a.name) + this.rng.gauss() * 0.08 - 0.12 * repeats;
+      const u = a.score(this, c) + this.brain.bias(a.name) + this.brain.moodBias(a.name) + this.habits.bias(a.name)
+        + (c.quiet||repeats>=2||this.brain.hunger>=.7||this.needs.energy<=.3
+          ?0:this.continuity.bias(a.name,this.time)) + this.rng.gauss() * 0.08 - 0.12 * repeats;
       if (!best || u > best.u) best = { action: a, u };
     }
     return best;
@@ -327,7 +336,11 @@ export class Pet {
       const result=this.script.gen.next();
       if (!result.done) return;
       if(this.script.action&&result.value!==false)this.habits.complete(this.script.name,this.script.habitBefore,this);
+      const {name,action,previous,sequenceBefore}=this.script;
+      const after=this.continuity.measure(name,this);
       this.endScript();
+      if(action&&result.value!==false&&!c.quiet)
+        this.continuity.finish(name,previous,after===null||sequenceBefore===null?null:(after-sequenceBefore)/.12,this.time);
     }
   }
 

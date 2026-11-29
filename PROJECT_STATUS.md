@@ -70,6 +70,10 @@ Behavior 3.1: ночной ритуал, длительное наблюдени
 Character & Rituals: эмоциональная инерция, индивидуальное утро,
 самостоятельная радость; 64 модельных часа, 140/140 тестов.
 См. docs/reports/CHARACTER_RITUALS_REPORT.md.
+Adaptive Intelligence: сессионное обучение 10 допустимым связкам,
+адаптация длительности общения и калибровка осторожности;
+96 модельных часов, 144/144 тестов.
+См. docs/reports/ADAPTIVE_INTELLIGENCE_REPORT.md.
 Performance и Release не начаты.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,

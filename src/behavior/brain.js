@@ -43,7 +43,7 @@ export class Brain {
     const alpha = Math.min(1, dt / 12);
     this.moodJoy += (this.joy - this.moodJoy) * alpha;
     this.moodStress += (this.stress - this.moodStress) * alpha;
-    if (this.moodStress > 0.25 || (this.mood === 'cautious' && this.moodStress > 0.10))
+    if (this.moodStress > 0.18 || (this.mood === 'cautious' && this.moodStress > 0.08))
       this.mood = 'cautious';
     else if (this.moodJoy > 0.68 || (this.mood === 'cheerful' && this.moodJoy > 0.57))
       this.mood = 'cheerful';
@@ -84,6 +84,7 @@ export class Brain {
 
   startled() {
     this.stress = clamp(this.stress + 0.32);
+    this.moodStress = clamp(this.moodStress + 0.08);
     this.joy = clamp(this.joy - 0.06);
   }
 

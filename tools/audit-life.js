@@ -77,7 +77,9 @@ for(const [index,[name,personality]] of Object.entries(profiles).entries()){
     awakeHighHungerPct:100*awakeHighHunger/(hours*3600*60),energyLowPct:100*energyLow/(hours*3600*60),
     quietSocialSec:quietSocial*DT,violations,firstViolation,
     wallMs,cpuMs:(usage.user+usage.system)/1000,peakHeapMiB:peakHeap/1048576,
-    memory:pet.memorySnapshot()};
+    memory:pet.memorySnapshot(),continuity:pet.continuity?{
+      pairs:pet.continuity.pairs,company:pet.continuity.company,
+      companyDuration:pet.continuity.companyDuration()}:null};
   results.push(result);
   console.log(JSON.stringify(result));
 }

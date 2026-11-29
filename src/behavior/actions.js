@@ -464,12 +464,15 @@ export function* companionship(p){
   }
   p.intentPhase='quietCompany';
   p.setState('sit');
-  for(let t=0;t<8;t+=p.dt){
+  const before=p.needs.social;
+  const duration=p.continuity.companyDuration();
+  for(let t=0;t<duration;t+=p.dt){
     if(!valid()||Math.abs(p.ctx.cursor.x-p.x)<offset*.7)return;
     p.facing=Math.sign(c.x-p.x)||p.facing;
     p.needs.social=Math.max(0,p.needs.social-.012*p.dt);
     yield;
   }
+  if(valid())p.continuity.learnCompany((before-p.needs.social)/.12);
 }
 
 // --- the table ------------------------------------------------------------------
