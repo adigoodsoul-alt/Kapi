@@ -27,6 +27,16 @@ export function livingHint(pet,hint,bank){
     {rare_mandarin:'living_mandarin',rare_butterfly:'living_butterfly',rare_bath:'living_bath'}[hint];
   return living&&bank.image(bank.set?.animations?.[living])?living:hint;
 }
+export function encounterProp(pet,quiet=false){
+  if(quiet||pet.mode!=='ground')return null;
+  const o=pet.encounters?.object;
+  if(o){
+    const age=Math.max(0,pet.time-o.started),f=Math.floor(age*8)%2;
+    const worldX=Math.round(o.x+12*Math.sin(age*2)),worldY=Math.round(o.y-75+8*Math.sin(age*3));
+    return {rows:butterfly[f],worldX,worldY,key:'worldfly:'+worldX+':'+worldY+':'+f};
+  }
+  return null;
+}
 export function propHint(pet,view,quiet=false){
   if(quiet||pet.mode!=='ground')return null;
   const name=view.anim?.name;
@@ -57,11 +67,13 @@ export function previewProp(view,time){
     dailyCue:age>=4?'mealLast':age>=2?'mealSmall':null,
     rare:{active:rare?{name:rare,started:0}:null}},view);
 }
-export function drawProp(ctx,prop,sx,sy,facing,scale){
+export function drawProp(ctx,prop,sx,sy,facing,scale,origin={x:0,y:0}){
   if(!prop)return null;
   const w=Math.max(...prop.rows.map(r=>r.length));
-  const x=sx+(facing<0?-prop.x-w:prop.x)*scale;
-  const y=sy+prop.y*scale;
+  const fixed=Number.isFinite(prop.worldX)&&Number.isFinite(prop.worldY);
+  if(fixed)facing=1;
+  const x=fixed?Math.round(prop.worldX-origin.x-w*scale/2):sx+(facing<0?-prop.x-w:prop.x)*scale;
+  const y=fixed?Math.round(prop.worldY-origin.y):sy+prop.y*scale;
   for(let j=0;j<prop.rows.length;j++)for(let i=0;i<prop.rows[j].length;i++){
     const c=colors[prop.rows[j][i]];
     if(!c)continue;

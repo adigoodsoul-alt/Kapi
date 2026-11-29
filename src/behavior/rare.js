@@ -21,7 +21,7 @@ export class RareEvents {
     if(p.state==='idle'&&p.time-this.lastMeal<25)choices.push('hiccup');
     if(p.state==='sit'&&p.persona.playfulness>.6&&p.brain.joy>.55&&p.needs.energy>.45)choices.push('mandarin');
     const room=p.support?.kind==='floor'&&Math.min(p.x-p.support.x1,p.support.x2-p.x)>p.body.w;
-    if(room&&p.state==='idle'&&p.persona.curiosity>.7&&p.needs.energy>.45)choices.push('butterfly');
+    if(room&&p.state==='idle'&&p.persona.curiosity>.7&&p.needs.energy>.45&&!p.encounters?.object)choices.push('butterfly');
     if(room&&p.state==='sit'&&p.persona.laziness>.6&&p.brain.hunger<.5)choices.push('bath');
     return choices;
   }

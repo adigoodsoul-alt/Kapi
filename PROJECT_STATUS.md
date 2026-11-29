@@ -53,6 +53,9 @@ Long-Term Memory: схема v2, безопасная миграция v1, до�
 привычки, распорядок и предпочтения семи занятий. 116/116 тестов.
 Независимые предметы, новая инициативная привязанность и ручная
 приёмка остаются открытыми. См. docs/reports/MEMORY_2_REPORT.md.
+Autonomous Life: независимая бабочка, многоэтапное приключение,
+инициативное общение, 122/122 тестов. См. docs/reports/AUTONOMOUS_LIFE_REPORT.md.
+Общий планировщик, остальные независимые предметы и Performance открыты.
 Performance и Release не начаты.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,

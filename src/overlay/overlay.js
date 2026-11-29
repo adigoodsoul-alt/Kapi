@@ -13,7 +13,7 @@ import { Animator } from '../render/animator.js';
 import { SpriteBank } from '../render/sprites.js';
 import { Renderer } from '../render/renderer.js';
 import { MotionClock, motionHint } from '../render/motion.js';
-import {livingHint,propHint} from '../render/props.js';
+import {livingHint,propHint,encounterProp} from '../render/props.js';
 
 const api = window.kapi;
 const renderer = new Renderer(document.getElementById('scene'));
@@ -150,6 +150,7 @@ function reportFailure(where, err) {
   pet.intentPhase = null;
   pet.dailyCue = null;
   pet.rare.active = null;
+  pet.encounters.clear();
   pet.airborne = false;
   if (pet.mode !== 'ground') pet.startFalling();
 }
@@ -184,11 +185,12 @@ function tick() {
   const y = pet.prevY + (pet.y - pet.prevY) * alpha;
 
   const prop=propHint(pet,view,quiet);
-  const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${pet.facing}:${debug}:${prop?.key??''}`;
+  const encounter=encounterProp(pet,quiet);
+  const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${pet.facing}:${debug}:${prop?.key??''}:${encounter?.key??''}`;
   if (key !== lastKey) {
     lastKey = key;
     if (debug) { renderer.clearAll(); renderer.drawWorld(world); } else renderer.clear();
-    const box = renderer.drawPet(view, x, y, pet.facing, scale, bank, prop);
+    const box = renderer.drawPet(view, x, y, pet.facing, scale, bank, prop, encounter);
     if (!reportedReady) {
       reportedReady = true;
       api.ready();

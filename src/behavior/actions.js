@@ -336,6 +336,87 @@ export function* selfPlay(pet) {
   yield* hold(pet,'sit',2,{look:false});
 }
 
+// A goal remains in world coordinates, not glued to the pet's sprite.
+function tripAllowed(p,c,o){
+  return !!o&&p.encounters.object===o&&p.mode==='ground'&&p.support?.src===o.src&&
+    p.support.y===o.y&&p.time<o.until&&!c.quiet&&!c.grab&&!c.pointerDown&&
+    p.needs.energy>.28&&p.brain.hunger<.8&&p.brain.stress<.4;
+}
+export function* butterflyTrip(p){
+  const o=p.encounters.object;
+  if(!tripAllowed(p,p.ctx,o))return;
+  const dir=Math.sign(o.x-p.x)||1;
+  const target=o.x-dir*Math.max(65,p.body.w*.48);
+  if(target<p.support.x1||target>p.support.x2)return;
+  p.intentPhase='spotButterfly';
+  p.facing=dir;
+  p.setState('idle');
+  for(let t=0;t<.7;t+=p.dt){if(!tripAllowed(p,p.ctx,o))return;yield;}
+  p.intentPhase='approachButterfly';
+  for(let t=0;;t+=p.dt){
+    if(!tripAllowed(p,p.ctx,o)||t>=8||target<p.support.x1||target>p.support.x2)return;
+    if(stepToward(p,target,'walk'))break;
+    yield;
+  }
+  p.intentPhase='watchButterfly';
+  p.setState('idle');
+  p.facing=dir;
+  const before=p.habits.measure('butterfly',p);
+  for(let t=0;t<4;t+=p.dt){
+    if(!tripAllowed(p,p.ctx,o))return;
+    p.needs.curiosity=Math.max(0,p.needs.curiosity-.025*p.dt);
+    yield;
+  }
+  if(!tripAllowed(p,p.ctx,o))return;
+  p.habits.complete('butterfly',before,p);
+  p.encounters.clear();
+  p.intentPhase='returnFromTrip';
+  const home=p.brain.favorite(p.support);
+  if(home!==null&&p.needs.energy<.6&&Math.abs(home-p.x)<650){
+    for(let t=0;t<12;t+=p.dt){
+      if(p.ctx.quiet||p.mode!=='ground'||p.support.src!==o.src||home<p.support.x1||home>p.support.x2||p.brain.hunger>=.8||p.brain.stress>=.4)return;
+      if(stepToward(p,home,'walk'))break;
+      yield;
+    }
+  }
+  p.intentPhase='tripRest';
+  p.setState('sit');
+  for(let t=0;t<4;t+=p.dt){if(p.ctx.quiet||p.brain.hunger>=.8)return;yield;}
+  if(p.needs.energy<.38&&p.brain.hunger<.65&&!p.ctx.quiet)yield* nap(p,30);
+}
+
+function companyAllowed(p,c){
+  const cur=c.cursor;
+  return p.mode==='ground'&&p.support?.kind==='floor'&&!p.asleep&&!c.quiet&&!c.typing&&
+    !c.pointerDown&&!c.hovered&&!c.grab&&c.idleSec<30&&cur&&cur.speed<150&&
+    cur.dist<800&&Math.abs(cur.y-p.y)<300&&p.brain.trust>.7&&p.brain.stress<.25&&
+    p.brain.hunger<.65&&p.needs.energy>.35&&p.brain.attentionDebt<.3;
+}
+export function* companionship(p){
+  if(!companyAllowed(p,p.ctx))return;
+  const c=p.ctx.cursor,src=p.support.src;
+  const offset=Math.max(150,p.body.w);
+  const dir=Math.sign(c.x-p.x)||1,target=c.x-dir*offset;
+  const valid=()=>companyAllowed(p,p.ctx)&&p.support.src===src&&
+    Math.abs(p.ctx.cursor.x-c.x)<100&&Math.abs(p.ctx.cursor.y-c.y)<100;
+  if(Math.abs(c.x-p.x)>offset+30&&target>=p.support.x1&&target<=p.support.x2){
+    p.intentPhase='visitApproach';
+    for(let t=0;t<6;t+=p.dt){
+      if(!valid()||target<p.support.x1||target>p.support.x2)return;
+      if(stepToward(p,target,'walk'))break;
+      yield;
+    }
+  }
+  p.intentPhase='quietCompany';
+  p.setState('sit');
+  for(let t=0;t<8;t+=p.dt){
+    if(!valid()||Math.abs(p.ctx.cursor.x-p.x)<offset*.7)return;
+    p.facing=Math.sign(c.x-p.x)||p.facing;
+    p.needs.social=Math.max(0,p.needs.social-.012*p.dt);
+    yield;
+  }
+}
+
 // --- the table ------------------------------------------------------------------
 
 const width = s => (s ? s.x2 - s.x1 : 0);
@@ -514,5 +595,18 @@ export const ACTIONS = [
       }
       yield* sitWatching(p, p.rng.range(3, 8));
     },
+  },
+  {
+    name:'butterflyTrip',cooldown:120,
+    can:(p,c)=>tripAllowed(p,c,p.encounters.object)&&p.needs.curiosity>.4&&p.needs.energy>.4&&
+      Math.abs(p.encounters.object.x-p.x)>80&&Math.abs(p.encounters.object.x-p.x)<450,
+    score:p=>.65+.65*p.needs.curiosity+.15*p.persona.curiosity+p.habits.bias('butterfly'),
+    *run(p){yield* butterflyTrip(p);},
+  },
+  {
+    name:'companionship',cooldown:180,
+    can:(p,c)=>companyAllowed(p,c)&&p.needs.social>.4&&p.cursorInterest>1&&c.cursor.dist>150,
+    score:p=>.35+.7*p.needs.social+.2*p.brain.trust-.2*p.persona.shyness,
+    *run(p){yield* companionship(p);},
   },
 ];

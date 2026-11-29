@@ -42,7 +42,7 @@ export class Renderer {
 
   // view: { anim, frame, missing }; x,y: anchor (feet centre) in screen px.
   // Returns the opaque box of what was drawn, in screen pixels.
-  drawPet(view, x, y, facing, scale, bank, prop = null) {
+  drawPet(view, x, y, facing, scale, bank, prop = null, encounter = null) {
     const ctx = this.ctx;
     const sx = Math.round(x - this.origin.x), sy = Math.round(y - this.origin.y);
     const img = bank.image(view.anim);
@@ -62,11 +62,12 @@ export class Renderer {
       : { x: 0, y: 0, w: a.frameW, h: a.frameH };
     const rect = { x: dx + local.x * scale, y: dy + local.y * scale, w: local.w * scale, h: local.h * scale };
     this.dirty = { x: dx, y: dy, w, h };
-    const layer=drawProp(ctx,prop,sx,sy,facing,scale);
-    if(layer){
-      const left=Math.min(dx,layer.x),top=Math.min(dy,layer.y);
-      this.dirty={x:left,y:top,w:Math.max(dx+w,layer.x+layer.w)-left,
-        h:Math.max(dy+h,layer.y+layer.h)-top};
+    for(const item of [prop,encounter]){
+      const layer=drawProp(ctx,item,sx,sy,facing,scale,this.origin);
+      if(!layer)continue;
+      const d=this.dirty,left=Math.min(d.x,layer.x),top=Math.min(d.y,layer.y);
+      this.dirty={x:left,y:top,w:Math.max(d.x+d.w,layer.x+layer.w)-left,
+        h:Math.max(d.y+d.h,layer.y+layer.h)-top};
     }
     return {
       x: rect.x + this.origin.x - GRAB_PAD, y: rect.y + this.origin.y - GRAB_PAD,

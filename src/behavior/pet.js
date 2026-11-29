@@ -13,6 +13,7 @@ import { StrokeGesture, Presence } from './interaction.js';
 import { Novelty } from './novelty.js';
 import { Habits } from './habits.js';
 import { RareEvents } from './rare.js';
+import { Encounters } from './encounters.js';
 import { TerrainMemory, planClimbRoute } from '../world/navigation.js';
 
 export const GRAVITY = 2600;
@@ -37,6 +38,7 @@ export class Pet {
     this.brain = new Brain(memory);
     this.habits = new Habits(this.brain.memory.habits);
     this.rare = new RareEvents(seed ?? this.persona.seed ?? 1);
+    this.encounters = new Encounters(seed ?? this.persona.seed ?? 1);
     this.stroke = new StrokeGesture();
     this.presence = new Presence();
     this.novelty = new Novelty();
@@ -139,6 +141,7 @@ export class Pet {
       exploring: this.mode === 'climb',
     }, dt);
     this.interrupts(c);
+    this.encounters.tick(this);
     this.think(c);
     this.physics(world, dt);
     this.keepInBounds(world);
@@ -269,6 +272,7 @@ export class Pet {
     const s = this.script;
     if (!s) return;
     if (s.action) this.cooldowns[s.action.name] = this.time + s.action.cooldown;
+    if(s.name==='butterflyTrip')this.encounters.clear();
     this.script = null;
     this.intentPhase = null;
     this.dailyCue = null;
