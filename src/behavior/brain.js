@@ -27,6 +27,7 @@ export class Brain {
     this.lastContact = -Infinity;
     this.restTimer = 0;
     this.restZone = null;
+    this.restCredit = 0;
     this.attentionDebt = 0;
   }
 
@@ -90,15 +91,19 @@ export class Brain {
     // Attention has a budget, not an endless demand. Ordinary contact and
     // autonomous play still work when the user is busy.
     this.attentionDebt = clamp(this.attentionDebt + dt * (pet.script?.name === 'pester' ? 0.035 : -0.009));
-    const zone = resting && this.stress < 0.25 && pet.mode === 'ground'
+    // Only independent rest is evidence; a return chosen from memory is
+    // not new evidence for that memory. Long sleep must not dominate it.
+    const zone = resting && !pet.asleep && !['nightSleep','returnToRest','butterflyTrip'].includes(pet.script?.name) &&
+      this.stress < 0.25 && pet.mode === 'ground'
       ? this.zone(pet.support, pet.x) : null;
-    if (zone !== this.restZone) { this.restZone = zone; this.restTimer = 0; }
-    if (zone !== null) {
+    if (zone !== this.restZone) { this.restZone = zone; this.restTimer = 0; this.restCredit = 0; }
+    if (zone !== null && this.restCredit < 60) {
       this.restTimer += dt;
       if (this.restTimer >= 5) {
         this.restTimer -= 5;
         // Slow forgetting avoids permanent lock-in to the first good corner.
-        for (let i = 0; i < 3; i++) this.memory.rest[i] *= 0.998;
+        this.restCredit += 5;
+        for (let i = 0; i < 3; i++) this.memory.rest[i] *= 0.99;
         this.memory.rest[zone] = Math.min(3600, this.memory.rest[zone] + 5);
       }
     }

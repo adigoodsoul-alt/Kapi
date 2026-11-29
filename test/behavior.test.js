@@ -178,7 +178,8 @@ test('she can be picked up off the ground, cursor on her is not a fright', () =>
   const mons = layouts(1)[0];
   const { world, pet } = makeScene(mons, { seed: 15 });
   let walking = false;
-  for (let t = 0; t < 60 && !walking; t += DT) {
+  // The interaction test must allow a legitimate midday nap to finish.
+  for (let t = 0; t < 180 && !walking; t += DT) {
     pet.step(DT, { world, hour: 12 });
     walking = pet.state === 'walk';
   }

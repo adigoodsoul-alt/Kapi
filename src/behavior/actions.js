@@ -173,6 +173,7 @@ export function* nap(pet, secs, { untilUserBack = false, alreadyAsleep = false }
   pet.setState('sleep');
   for (let t = 0; ; t += pet.dt) {
     if (untilUserBack ? t > 5 && pet.ctx.idleSec < 3 : t >= secs) break;
+    if (t >= 20 && pet.brain.hunger >= 0.78) break;
     if (!untilUserBack && t > 20 && pet.needs.energy >= 1 && !pet.ctx.night) break;
     yield;
   }
@@ -183,6 +184,7 @@ export function* nap(pet, secs, { untilUserBack = false, alreadyAsleep = false }
   yield* hold(pet, 'groom', pet.rng.range(2.5, 4), { look: false });
   if (slept >= 20 && pet.needs.energy > 0.35 && pet.brain.stress < 0.4)
     yield* cueHold(pet, 'stretch', 'idle', 1, {look:false});
+  if (untilUserBack && pet.brain.hunger >= 0.78) yield* meal(pet);
 }
 
 // --- interrupts ---------------------------------------------------------------
@@ -507,10 +509,13 @@ export const ACTIONS = [
     },
   },
   {
-    name: 'jump', cooldown: 18,
-    can: p => p.jumpTargets().length > 0 || width(p.support) > 260,
-    score: (p, c) => 0.15 + 0.45 * p.needs.curiosity + 0.3 * p.needs.boredom
-      + 0.3 * p.persona.playfulness + 0.2 * p.needs.energy * c.alert,
+    name: 'jump', cooldown: 60,
+    can: p => p.needs.energy > 0.35 && p.brain.stress < 0.45 && p.brain.hunger < 0.75 &&
+      (p.jumpTargets().length > 0 || (width(p.support) > 260 &&
+        p.persona.playfulness > 0.55 && p.needs.boredom > 0.55 && p.needs.energy > 0.55)),
+    score: (p, c) => 0.08 + 0.38 * p.needs.curiosity + 0.25 * p.needs.boredom
+      + 0.25 * p.persona.playfulness + 0.2 * p.needs.energy * c.alert
+      - 0.15 * p.persona.laziness,
     *run(p) {
       const target = p.pickJump();
       if (target) {
