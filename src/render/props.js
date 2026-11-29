@@ -1,7 +1,8 @@
 // Small independent pixel-art layers. Coordinates are relative to the
 // feet anchor, in sprite pixels. Props never participate in hit testing.
 const colors={o:'#29170d',d:'#744021',f:'#dc894f',h:'#efa567',r:'#e16b63',
-  g:'#477a49',l:'#a2ba72',w:'#fff4df',b:'#547f99',a:'#8bc5c8',t:'#9a6745'};
+  g:'#477a49',l:'#a2ba72',w:'#fff4df',b:'#547f99',a:'#8bc5c8',t:'#9a6745',
+  y:'#ffd45b',p:'#c9b0e8',s:'#ef8585',v:'#c9c4b8'};
 const melon=[
   ['....o.......','...oro......','..orrro.....','.orrorrro...','orrrrorrrro.','orrrrrrrrrro','.lllllllllo','..ggggggggo.','...ooooooo..'],
   ['...ooo......','..orrrroo...','.orrrrrrrro.','orrrrrrrrrro','.lllllllllo','..ggggggggo.','...ooooooo..'],
@@ -78,7 +79,7 @@ export function drawProp(ctx,prop,sx,sy,facing,scale,origin={x:0,y:0}){
     const c=colors[prop.rows[j][i]];
     if(!c)continue;
     ctx.fillStyle=c;
-    ctx.fillRect(x+(facing<0?w-1-i:i)*scale,y+j*scale,scale,scale);
+    ctx.fillRect(x+(facing<0&&!prop.upright?w-1-i:i)*scale,y+j*scale,scale,scale);
   }
   return {x,y,w:w*scale,h:prop.rows.length*scale};
 }

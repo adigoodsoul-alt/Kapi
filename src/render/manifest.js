@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ANIM_KEYS = new Set(['frames', 'fps', 'loop', 'next', 'file', 'variants', 'stride']);
-const TOP_KEYS = new Set(['scale', 'defaults', 'animations', 'transitions']);
+const TOP_KEYS = new Set(['scale', 'defaults', 'animations', 'transitions', 'emotionEffects']);
 const DEFAULT_KEYS = new Set(['fps', 'loop']);
 
 // Width and height from the PNG header, or null if it is not a PNG.
@@ -67,6 +67,8 @@ export function loadSprites(dir, states = []) {
   }
 
   for (const k of Object.keys(json)) if (!TOP_KEYS.has(k)) warn(null, `неизвестное поле верхнего уровня "${k}"`);
+  if(json.emotionEffects===true)result.emotionEffects=true;
+  else if(json.emotionEffects!==undefined&&json.emotionEffects!==false)warn(null,'emotionEffects должен быть true или false');
 
   if (json.scale !== undefined) {
     if (isPosInt(json.scale)) result.scale = json.scale;

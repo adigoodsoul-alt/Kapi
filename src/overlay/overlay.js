@@ -14,12 +14,14 @@ import { SpriteBank } from '../render/sprites.js';
 import { Renderer } from '../render/renderer.js';
 import { MotionClock, motionHint, moodHint } from '../render/motion.js';
 import {livingHint,propHint,encounterProp} from '../render/props.js';
+import {EmotionClock} from '../render/emotions.js';
 
 const api = window.kapi;
 const renderer = new Renderer(document.getElementById('scene'));
 const bank = new SpriteBank();
 const animator = new Animator();
 const motion = new MotionClock();
+const emotions = new EmotionClock();
 
 let world = null, pet = null, loop = null;
 let scale = 3, debug = false;
@@ -59,6 +61,7 @@ function applySprites({ set, baseUrl, version }) {
     if (!applied) return;
     animator.apply(set, a => !!bank.image(a));
     motion.reset();
+    emotions.reset();
     scale = set.scale * Math.max(1, Math.round(dpr()));
     const size = bank.bodySize(scale);
     world.body.w = pet.body.w = size.w;
@@ -186,11 +189,12 @@ function tick() {
 
   const prop=propHint(pet,view,quiet);
   const encounter=encounterProp(pet,quiet);
-  const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${pet.facing}:${debug}:${prop?.key??''}:${encounter?.key??''}`;
+  const effects=emotions.sample(pet,view,bank.box(view.anim,view.frame),quiet,bank.set?.emotionEffects);
+  const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${pet.facing}:${debug}:${prop?.key??''}:${encounter?.key??''}:${effects.map(e=>e.key).join(',')}`;
   if (key !== lastKey) {
     lastKey = key;
     if (debug) { renderer.clearAll(); renderer.drawWorld(world); } else renderer.clear();
-    const box = renderer.drawPet(view, x, y, pet.facing, scale, bank, prop, encounter);
+    const box = renderer.drawPet(view, x, y, pet.facing, scale, bank, prop, encounter,effects);
     if (!reportedReady) {
       reportedReady = true;
       api.ready();

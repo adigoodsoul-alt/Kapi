@@ -4,6 +4,7 @@
 import { Animator, previewPeriod } from '../render/animator.js';
 import { SpriteBank } from '../render/sprites.js';
 import {drawProp,previewProp} from '../render/props.js';
+import {previewEmotions} from '../render/emotions.js';
 
 const bank = new SpriteBank();
 const cards = [];
@@ -120,6 +121,8 @@ function tick(now) {
     ctx.drawImage(img, view.frame * a.frameW, 0, a.frameW, a.frameH,
       Math.round((card.canvas.width - w) / 2), card.canvas.height - h, w, h);
     drawProp(ctx,previewProp(view,card.elapsed),card.canvas.width/2,card.canvas.height,1,card.scale);
+    for(const effect of previewEmotions(view,bank.box(a,view.frame),card.elapsed,set.emotionEffects))
+      drawProp(ctx,effect,card.canvas.width/2,card.canvas.height,1,card.scale);
   }
   if (!reportedReady && cards.length) {
     reportedReady = true;
