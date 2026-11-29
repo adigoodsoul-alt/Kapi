@@ -5,6 +5,7 @@ const legacy=new Set(['idle_calm','idle_blink','idle_settle','idle_zen',
   'rare_scratch','rare_dream','rare_mandarin']);
 export function previewCatalog(set){
   const names=Object.keys(set.animations);
+  if(set.visualFinal4)return {current:names,reserve:[]};
   if(!set.alignedProps)return {current:names,reserve:[]};
   const reserved=n=>legacy.has(n)&&!(set.visualFinal1&&['rare_scratch','rare_dream'].includes(n));
   return {current:names.filter(n=>!reserved(n)),reserve:names.filter(reserved)};

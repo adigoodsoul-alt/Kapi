@@ -83,6 +83,7 @@ function build() {
       tag(`${a.frames} кадр.`);
       tag(`${a.fps} fps`);
       tag(a.loop ? 'цикл' : a.next ? '→ ' + a.next : 'до конца');
+      if(set.visualFinal4&&a.file!==name+'.png')tag('общие кадры');
       meta.append(document.createElement('br'), `${a.file} — ${a.frameW}×${a.frameH}`);
     }
     const title = document.createElement('div');
@@ -123,11 +124,11 @@ function tick(now) {
       card.serial++;
     }
     const view = card.animator.update(card.name, card.serial, dt);
-    const facing=card.name==='turn_sit'&&card.serial%2?-1:1;
+    const facing=['turn_sit','turn_stand'].includes(card.name)&&card.serial%2?-1:1;
     view.previewFacing=facing;
     if(!card.visible)continue;
     const frameBox=bank.box(view.anim,view.frame);
-    const prop=previewProp(view,card.elapsed,frameBox,set.visualFinal2);
+    const prop=previewProp(view,card.elapsed,frameBox,set.visualFinal2,set.visualFinal4);
     const effects=previewEmotions(view,frameBox,card.elapsed,set.emotionEffects,set.visualFinal3);
     if(!card.paint.needsPaint(true,view,prop,effects))continue;
     const ctx = card.ctx;

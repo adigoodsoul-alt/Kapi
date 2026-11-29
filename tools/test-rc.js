@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {RC_VERSION} from './build-rc.js';
+import {buildMasterPreview} from './master-art.js';
+import {spriteFingerprint} from '../src/render/profile-sprites.js';
 
 const dir=path.resolve(process.argv[2]??'dist/Kapi-'+RC_VERSION+'-win-x64');
 const info=JSON.parse(fs.readFileSync(path.join(dir,'release-info.json'),'utf8'));
@@ -14,8 +16,12 @@ const hashes=d=>Object.fromEntries(fs.readdirSync(d).sort().map(n=>[n,hash(path.
 const expected=Object.fromEntries(info.sprites.map(f=>[f.name,f.sha256]));
 assert.deepEqual(hashes(bundle),expected);
 const work=fs.mkdtempSync(path.join(path.dirname(dir),'rc-check-'));
+const prior=buildMasterPreview(path.join(work,'rc2-stock-fixture'),{polished:true});
+assert.equal(spriteFingerprint(prior),info.previousFingerprint);
+const realPrior=path.resolve('dist/Kapi-2.0.0-rc.2-win-x64/resources/app/sprites');
+if(fs.existsSync(realPrior))assert.equal(spriteFingerprint(realPrior),info.previousFingerprint);
 const persona={shyness:.5,laziness:.5,curiosity:.5,playfulness:.5,seed:1};
-for(const scenario of ['fresh','legacy']){
+for(const scenario of ['fresh','legacy','rc2-stock','rc2-custom']){
   const profile=path.join(work,scenario);
   fs.mkdirSync(profile);
   fs.writeFileSync(path.join(profile,'personality.json'),JSON.stringify(persona));
@@ -27,6 +33,12 @@ for(const scenario of ['fresh','legacy']){
     fs.writeFileSync(path.join(profile,'sprites','user-note.txt'),'custom resource, preserve');
     original=hashes(path.join(profile,'sprites'));
     fs.writeFileSync(path.join(profile,'brain-memory.json'),old);
+  }
+  if(scenario.startsWith('rc2-')){
+    fs.cpSync(prior,path.join(profile,'sprites'),{recursive:true});
+    if(scenario==='rc2-custom')fs.writeFileSync(path.join(profile,'sprites','user-note.txt'),'custom resource, preserve');
+    original=hashes(path.join(profile,'sprites'));
+    fs.writeFileSync(path.join(profile,'brain-memory.json'),'{"version":2,"trust":0.72,"rest":[60,0,0]}');
   }
   const env={...process.env,KAPI_SELFTEST:'8',KAPI_PERF:'1',KAPI_PREVIEW:'1'};
   for(const key of ['ELECTRON_RUN_AS_NODE','KAPI_SPRITES','KAPI_NO_UIA','KAPI_DEBUG','KAPI_TEST_RENDERER_CRASH'])delete env[key];
@@ -50,11 +62,21 @@ for(const scenario of ['fresh','legacy']){
   assert.ok(samples.every(s=>s.uia.alive&&s.uia.heartbeats>0),'UIA missing');
   assert.equal(fs.existsSync(path.join(profile,'autostart.json')),false);
   assert.equal(hash(path.join(profile,'personality.json')),personalityHash);
-  assert.deepEqual(hashes(path.join(profile,'sprites')),original??expected);
+  const upgraded=scenario==='fresh'||scenario==='rc2-stock';
+  const selected=path.join(profile,upgraded?'sprites-rc3':'sprites');
+  assert.ok(result.out.includes('спрайты: '+selected),result.out);
+  assert.deepEqual(hashes(selected),upgraded?expected:original);
+  if(original)assert.deepEqual(hashes(path.join(profile,'sprites')),original);
+  if(!upgraded)assert.equal(fs.existsSync(path.join(profile,'sprites-rc3')),false);
   if(scenario==='legacy'){
     assert.deepEqual(fs.readFileSync(path.join(profile,'brain-memory.json.v1.bak')),old);
     const memory=JSON.parse(fs.readFileSync(path.join(profile,'brain-memory.json'),'utf8'));
     assert.equal(memory.version,2);assert.equal(memory.trust,.72);
+  }
+  if(scenario.startsWith('rc2-')){
+    const memory=JSON.parse(fs.readFileSync(path.join(profile,'brain-memory.json'),'utf8'));
+    assert.equal(memory.version,2);assert.equal(memory.trust,.72);
+    assert.equal(fs.existsSync(path.join(profile,'brain-memory.json.v1.bak')),false);
   }
   console.log(scenario+': packaged RC, UIA, assets, profile PASS');
 }

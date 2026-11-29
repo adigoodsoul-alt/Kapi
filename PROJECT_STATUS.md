@@ -134,6 +134,13 @@ Visual Final 3: сидячий разворот 6 кадров/0.5 с,
 четыре дополнительных эффекта (всего 12), 201/201 тестов. Отдельный
 tools/preview-final3.cmd. Стоячий разворот и старые
 резервные листы открыты. См. docs/reports/VISUAL_FINAL3_REPORT.md.
+Visual Final 4 / RC3: стоячий разворот, 62 записи 64x64,
+0 резервных записей в стандартном комплекте, 209/209 тестов,
+четыре упакованных запуска PASS. Отдельная
+сборка dist/Kapi-2.0.0-rc.3-win-x64/Kapi.exe; известный
+штатный RC2 получает отдельный sprites-rc3, остальные
+профили не перезаписываются. Ручная приёмка открыта.
+См. docs/reports/VISUAL_FINAL4_RC3_REPORT.md.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

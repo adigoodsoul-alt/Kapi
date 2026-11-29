@@ -192,7 +192,8 @@ function tick() {
   const baseView = animator.update(pet.state, pet.stateSerial, elapsed,
     hint && bank.image(bank.set?.animations?.[hint]) ? hint : null,
     {distance:motion.distance,scale});
-  const turnAnim=bank.set?.visualFinal3?bank.set.animations.turn_sit:null;
+  const turnAnim=bank.set?.visualFinal4&&pet.state==='idle'?bank.set.animations.turn_stand:
+    bank.set?.visualFinal3?bank.set.animations.turn_sit:null;
   const {view,facing}=turns.sample(pet,baseView,bank.image(turnAnim)?turnAnim:null,quiet,
     !!press||hovered||!!grab);
   const x = pet.prevX + (pet.x - pet.prevX) * alpha;

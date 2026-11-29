@@ -61,6 +61,9 @@ export class SpriteBank {
 
   // Frame size of the animation that best describes the pet's body.
   bodySize(scale) {
+    // The final pack no longer carries the legacy 44x26 idle sheet.
+    // Keep the same physical body even though all art is on a 64px canvas.
+    if(this.set?.visualFinal4)return {w:44*scale,h:26*scale};
     const a = this.set?.animations?.idle_calm || this.set?.animations?.walk
       || Object.values(this.set?.animations || {}).find(x => x.file);
     return a ? { w: a.frameW * scale, h: a.frameH * scale } : { w: 60 * scale, h: 33 * scale };

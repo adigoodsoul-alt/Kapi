@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {resolveProfileSprites} from '../src/render/profile-sprites.js';
+import {resolveProfileSprites,spriteFingerprint} from '../src/render/profile-sprites.js';
 
 function fixture(fn){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'kapi-profile-art-'));
@@ -37,4 +37,39 @@ test('failed bundle copy leaves no partial user set and can be retried',()=>fixt
   assert.deepEqual(fs.readdirSync(profile),[]);
   fs.writeFileSync(path.join(source,'manifest.json'),'{}');
   assert.equal(resolveProfileSprites(source,profile,()=>{}),path.join(profile,'sprites'));
+}));
+test('RC3 activates a separate stock pack without replacing the old directory or later edits',()=>fixture((root,source,profile)=>{
+  const old=resolveProfileSprites(source,profile,()=>{});
+  const fingerprint=spriteFingerprint(old);
+  fs.writeFileSync(path.join(source,'idle.png'),'new stock');
+  const current=resolveProfileSprites(source,profile,()=>{},fingerprint);
+  assert.equal(current,path.join(profile,'sprites-rc3'));
+  assert.equal(fs.readFileSync(path.join(current,'idle.png'),'utf8'),'new stock');
+  assert.equal(spriteFingerprint(old),fingerprint);
+  fs.writeFileSync(path.join(current,'idle.png'),'my rc3 edit');
+  assert.equal(resolveProfileSprites(source,profile,()=>{},fingerprint),current);
+  assert.equal(fs.readFileSync(path.join(current,'idle.png'),'utf8'),'my rc3 edit');
+  assert.equal(resolveProfileSprites(source,profile,()=>{}),old);
+}));
+test('RC3 refuses to switch custom, extra-file or incomplete legacy sprite directories',()=>fixture((root,source,profile)=>{
+  const fingerprint=spriteFingerprint(source);
+  const old=resolveProfileSprites(source,profile,()=>{});
+  fs.writeFileSync(path.join(old,'idle.png'),'edited');
+  assert.equal(resolveProfileSprites(source,profile,()=>{},fingerprint),old);
+  fs.copyFileSync(path.join(source,'idle.png'),path.join(old,'idle.png'));
+  fs.writeFileSync(path.join(old,'note.txt'),'custom');
+  assert.equal(resolveProfileSprites(source,profile,()=>{},fingerprint),old);
+  fs.rmSync(path.join(old,'note.txt'));
+  fs.rmSync(path.join(old,'manifest.json'));
+  assert.equal(resolveProfileSprites(source,profile,()=>{},fingerprint),old);
+  assert.equal(fs.existsSync(path.join(profile,'sprites-rc3')),false);
+}));
+test('RC3 fresh profile and failed initialization keep rollback possible',()=>fixture((root,source,profile)=>{
+  const fingerprint=spriteFingerprint(source);
+  fs.rmSync(path.join(source,'manifest.json'));
+  assert.equal(resolveProfileSprites(source,profile,()=>{},fingerprint),source);
+  assert.deepEqual(fs.readdirSync(profile),[]);
+  fs.writeFileSync(path.join(source,'manifest.json'),'{}');
+  assert.equal(resolveProfileSprites(source,profile,()=>{},fingerprint),path.join(profile,'sprites-rc3'));
+  assert.equal(fs.existsSync(path.join(profile,'sprites')),false);
 }));

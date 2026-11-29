@@ -17,7 +17,7 @@ const shapes={
 function kind(p,view,quiet,enabled,final3){
   if(!enabled||quiet||p.mode!=='ground')return null;
   const n=view.anim?.name;
-  if(final3&&n==='turn_sit')return null;
+  if(final3&&(n==='turn_sit'||n==='turn_stand'))return null;
   if(p.asleep&&p.state==='sleep')return 'zzz';
   if(p.state==='scared')return 'shock';
   if(p.state==='play'&&n==='play_roll'&&p.intentPhase==='playFinish')return 'spark';

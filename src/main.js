@@ -29,7 +29,8 @@ let spritesDir = process.env.KAPI_SPRITES ? path.resolve(process.env.KAPI_SPRITE
 // Switches for tests and for looking at things by hand; the tray is the
 // interface for everything else.
 const selfTest = Number(process.env.KAPI_SELFTEST || 0);
-const releaseCandidate=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).kapiReleaseCandidate===true;
+const packageInfo=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
+const releaseCandidate=packageInfo.kapiReleaseCandidate===true;
 // RC must never pick up the installed 1.0 profile by default.
 if(releaseCandidate&&!process.argv.some(a=>a==='--user-data-dir'||a.startsWith('--user-data-dir='))){
   const profile=path.join(app.getPath('appData'),'kapi-rc1');
@@ -55,7 +56,8 @@ let quitting=false;
 // administrator rights, it survives updates, and hot reload still works.
 function resolveSpritesDir() {
   if (process.env.KAPI_SPRITES || !app.isPackaged) return spritesDir;
-  return resolveProfileSprites(spritesDir,app.getPath('userData'));
+  return resolveProfileSprites(spritesDir,app.getPath('userData'),console.log,
+    releaseCandidate?packageInfo.kapiPreviousSpriteFingerprint:null);
 }
 
 // Start with Windows, once, on the first run after installation. If the user

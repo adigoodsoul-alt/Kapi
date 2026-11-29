@@ -5,8 +5,10 @@ export class TurnClock {
   reset(){this.last=null;this.active=null;this.next=-Infinity;}
   sample(p,view,anim,quiet=false,contact=false){
     const facing=p.facing<0?-1:1,now=p.time;
-    const eligible=!!anim&&anim.name==='turn_sit'&&anim.frames===6&&anim.fps===12&&
-      p.state==='sit'&&view.anim?.name==='sit'&&p.mode==='ground'&&!p.asleep&&
+    const compatible=anim?.name==='turn_sit'&&p.state==='sit'&&view.anim?.name==='sit'||
+      anim?.name==='turn_stand'&&p.state==='idle'&&['rest_breathe','rest_blink','rest_ears'].includes(view.anim?.name);
+    const eligible=compatible&&anim.frames===6&&anim.fps===12&&
+      p.mode==='ground'&&!p.asleep&&
       !quiet&&!contact&&!p.ctx?.quiet&&!p.ctx?.hovered&&!p.ctx?.gentleHand&&
       !p.ctx?.grab&&!p.ctx?.pointerDown&&!p.dailyCue&&!p.rare?.cue&&p.script?.name!=='stroked';
     const previous=this.last;

@@ -81,14 +81,18 @@ export function propHint(pet,view,quiet=false,box=null,final2=false){
   }
   return null;
 }
-export function previewProp(view,time,box=null,final2=false){
-  const name=view.anim?.name;
+export function previewProp(view,time,box=null,final2=false,final4=false){
+  const original=view.anim?.name;
+  const name=final4?({eat:'living_chew',daily_eat_small:'living_chew',daily_eat_last:'living_chew',
+    rare_mandarin:'living_mandarin'}[original]??original):original;
   const rare={living_mandarin:'mandarin',living_bath:'bath',living_butterfly:'butterfly'}[name];
   if(!rare&&name!=='living_chew')return null;
   const age=time%6;
   return propHint({mode:'ground',state:'eat',time:age,
-    dailyCue:age>=4?'mealLast':age>=2?'mealSmall':null,
-    rare:{active:rare?{name:rare,started:0}:null}},view,false,box,final2);
+    dailyCue:final4&&original==='daily_eat_last'?'mealLast':final4&&original==='daily_eat_small'?'mealSmall':
+      age>=4?'mealLast':age>=2?'mealSmall':null,
+    rare:{active:rare?{name:rare,started:0}:null}},name!==original?
+      {...view,anim:{...view.anim,name}}:view,false,box,final2);
 }
 export function drawProp(ctx,prop,sx,sy,facing,scale,origin={x:0,y:0}){
   if(!prop)return null;

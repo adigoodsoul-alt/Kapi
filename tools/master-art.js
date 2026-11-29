@@ -18,6 +18,7 @@ import { applyPolishArt } from './polish-art.js';
 import { applyFinal1Art } from './final1-art.js';
 import { applyFinal2Art } from './final2-art.js';
 import { applyFinal3Art } from './final3-art.js';
+import { applyFinal4Art } from './final4-art.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const masterDir = path.join(root, 'art-src', 'master-v2');
@@ -63,7 +64,8 @@ export function writeMasterSheets() {
 }
 
 // Destination MUST be new. The source and live profile are never changed.
-export function buildMasterPreview(destination,{motion3=true,approved=false,expressive=false,approvedDaily=false,polished=false,final1=false,final2=false,final3=false}={}) {
+export function buildMasterPreview(destination,{motion3=true,approved=false,expressive=false,approvedDaily=false,polished=false,final1=false,final2=false,final3=false,final4=false}={}) {
+  if(final4)final3=true;
   if(final3)final2=true;
   if(final2)final1=true;
   if(final1)polished=true;
@@ -117,6 +119,7 @@ export function buildMasterPreview(destination,{motion3=true,approved=false,expr
   if(final1)applyFinal1Art(out,manifest);
   if(final2)applyFinal2Art(out,manifest);
   if(final3)applyFinal3Art(out,manifest);
+  if(final4)applyFinal4Art(out,manifest);
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
   return out;
 }
@@ -126,6 +129,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     writeMasterSheets();
     console.log('29 animation frames + canonical idle restored; pixel checksum OK.');
   } else if (process.argv[2] === '--preview' && process.argv[3]) {
-    console.log(buildMasterPreview(process.argv[3],{motion3:!process.argv.includes('--motion2'),approved:process.argv.includes('--approved'),expressive:process.argv.includes('--expressive'),approvedDaily:process.argv.includes('--approved-daily'),polished:process.argv.includes('--polished'),final1:process.argv.includes('--final1'),final2:process.argv.includes('--final2'),final3:process.argv.includes('--final3')}));
+    console.log(buildMasterPreview(process.argv[3],{motion3:!process.argv.includes('--motion2'),approved:process.argv.includes('--approved'),expressive:process.argv.includes('--expressive'),approvedDaily:process.argv.includes('--approved-daily'),polished:process.argv.includes('--polished'),final1:process.argv.includes('--final1'),final2:process.argv.includes('--final2'),final3:process.argv.includes('--final3'),final4:process.argv.includes('--final4')}));
   } else throw Error('use --restore or --preview <new-directory>');
 }
