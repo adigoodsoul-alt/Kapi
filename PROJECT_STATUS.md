@@ -159,6 +159,11 @@ RC5: новый подъём/удержание без свечения, 7 ка�
 старые наборы и физика сохранены. 15/15 целевых тестов,
 6/6 упакованных сценариев при повторной проверке.
 См. docs/reports/RC5_LIFT_REPORT.md.
+RC6: полноценная трапеза, самостоятельные микрореакции,
+длинные бытовые сцены и локальный animation-stats.json.
+226/226 регрессий, 7/7 упакованных сценариев. Графика RC5
+не изменена. dist/Kapi-2.0.0-rc.6-win-x64/Kapi.exe.
+См. docs/RC6_PLAN.md и docs/reports/RC6_LIFE_REPORT.md.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

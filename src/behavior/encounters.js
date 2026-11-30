@@ -3,7 +3,7 @@ import {makeRng} from './rng.js';
 export class Encounters {
   constructor(seed){
     this.rng=makeRng((seed^0x6bb2a13f)>>>0);
-    this.next=this.rng.range(300,480);
+    this.next=this.rng.range(120,240);
     this.object=null;
   }
   clear(){this.object=null;}
@@ -16,14 +16,16 @@ export class Encounters {
       return;
     }
     if(p.time<this.next||c.quiet||c.grab||c.pointerDown||p.mode!=='ground'||p.asleep||p.rare.active||
-        p.support?.kind!=='floor'||p.persona.curiosity<.7||p.needs.energy<.45||
+        p.support?.kind!=='floor'||p.micro?.active||c.hovered||c.gentleHand||p.needs.energy<.45||
         p.brain.stress>.25||p.brain.hunger>.65||!['idle','sit'].includes(p.state)||
         !['idle','sit','wander'].includes(p.script?.name))return;
     const s=p.support, margin=Math.max(60,p.body.w/2);
     const candidates=[p.x-260,p.x+260].filter(x=>x>=s.x1+margin&&x<=s.x2-margin);
     if(!candidates.length)return;
+    // Temperament changes the odds, not whether the activity exists.
+    if(!this.rng.chance(.4+.6*p.persona.curiosity)){this.next=p.time+60;return;}
     this.object={kind:'butterfly',src:s.src,x:this.rng.pick(candidates),y:s.y,
-      started:p.time,until:p.time+35};
-    this.next=p.time+this.rng.range(600,900);
+      started:p.time,until:p.time+45};
+    this.next=p.time+this.rng.range(300,600);
   }
 }

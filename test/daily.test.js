@@ -64,7 +64,7 @@ test('hungry pet consumes a meal in monotonic stages and stops satisfied',t=>{
   pet.start('meal-test',meal(pet),0);
   const cues=new Set();
   let previous=0;
-  for(let i=0;i<12/DT;i++){
+  for(let i=0;i<15/DT;i++){
     tick(pet,world);
     if(pet.script?.name!=='meal-test')break;
     const hint=expression(pet);

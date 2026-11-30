@@ -13,6 +13,7 @@ import { StrokeGesture, Presence } from './interaction.js';
 import { Novelty } from './novelty.js';
 import { Habits } from './habits.js';
 import { RareEvents } from './rare.js';
+import { MicroEvents } from './micro.js';
 import { Encounters } from './encounters.js';
 import { Continuity } from './continuity.js';
 import { TerrainMemory, planClimbRoute } from '../world/navigation.js';
@@ -39,6 +40,7 @@ export class Pet {
     this.brain = new Brain(memory);
     this.habits = new Habits(this.brain.memory.habits);
     this.rare = new RareEvents(seed ?? this.persona.seed ?? 1);
+    this.micro = new MicroEvents(seed ?? this.persona.seed ?? 1);
     this.encounters = new Encounters(seed ?? this.persona.seed ?? 1);
     this.continuity = new Continuity();
     this.stroke = new StrokeGesture();
@@ -49,6 +51,7 @@ export class Pet {
     this.terrain = new TerrainMemory();
     this.intentPhase = null;
     this.dailyCue = null;
+    this.mealRate = null;
     this.delightUntil = 0;
 
     this.x = 0; this.y = 0; this.prevX = 0; this.prevY = 0;
@@ -154,7 +157,11 @@ export class Pet {
     this.think(c);
     this.physics(world, dt);
     this.keepInBounds(world);
+    const rareWasActive=!!this.rare.active;
     this.rare.tick(this,dt);
+    if(rareWasActive&&!this.rare.active)
+      this.micro.next=Math.max(this.micro.next,this.time+5);
+    this.micro.tick(this);
   }
 
   context(input) {
@@ -304,6 +311,8 @@ export class Pet {
     this.intentPhase = null;
     this.dailyCue = null;
     this.rare.active = null;
+    this.micro.active = null;
+    this.mealRate = null;
   }
 
   endScript() {
@@ -315,9 +324,16 @@ export class Pet {
     this.intentPhase = null;
     this.dailyCue = null;
     this.rare.active = null;
+    this.micro.active = null;
+    this.mealRate = null;
   }
 
   bestAction(c) {
+    // Hunger must not lose indefinitely to exploration or curiosity.
+    const eat=ACTIONS.find(a=>a.name==='eat');
+    if(this.brain.hunger>=.55&&eat.can(this,c)&&
+      (this.cooldowns.eat??0)<=this.time&&!c.pointerDown&&!c.hovered&&!c.gentleHand)
+      return {action:eat,u:2};
     let best = null;
     for (const a of ACTIONS) {
       if ((this.cooldowns[a.name] || 0) > this.time) continue;
@@ -365,6 +381,7 @@ export class Pet {
     // be silently cut off by an ordinary score reconsideration.
     if(this.rare.active&&!this.asleep&&(this.script?.priority??0)===0&&
         this.rare.eligible(this).includes(this.rare.active.name))return;
+    if(this.micro.active&&this.micro.eligible(this).includes(this.micro.active.name))return;
     // Nothing to stand on and nothing running: she is stuck (a script died
     // mid-air, say). Drop her; the fall interrupt takes it from there.
     if (this.mode !== 'ground' && !this.script) {

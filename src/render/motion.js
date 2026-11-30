@@ -19,7 +19,7 @@ export function motionHint(pet, set) {
   // A brief awake rest is optional presentation of an existing idle
   // action. Never compete with a hand, expression, quiet or physics.
   if(set?.visualFinal1&&has('rest_relax')&&pet.state==='idle'&&pet.mode==='ground'&&
-      pet.script?.name==='idle'&&!pet.asleep&&!pet.dailyCue&&!pet.rare?.cue&&
+      pet.script?.name==='idle'&&!pet.asleep&&!pet.dailyCue&&!pet.rare?.cue&&!pet.micro?.cue&&
       pet.stateTime>=2&&pet.stateTime<6.5&&!pet.ctx?.quiet&&!pet.ctx?.hovered&&
       !pet.ctx?.gentleHand&&!pet.ctx?.pointerDown&&!pet.ctx?.grab&&pet.support?.kind==='floor'&&
       Math.min(pet.x-pet.support.x1,pet.support.x2-pet.x)>=pet.body.w/2)

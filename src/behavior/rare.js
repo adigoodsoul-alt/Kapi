@@ -1,10 +1,11 @@
 import {makeRng} from './rng.js';
 const DURATIONS={sneeze:.7,scratch:1.2,hiccup:.8,dream:1.5,mandarin:2.4,butterfly:4,bath:6};
+const SCENES={mandarin:[8,15],butterfly:[10,20],bath:[15,30]};
 // Independent seeded stream: presentation events do not consume Utility AI RNG.
 export class RareEvents {
   constructor(seed){
     this.rng=makeRng((seed^0x7f4a7c15)>>>0);
-    this.next=this.rng.range(45,90);
+    this.next=this.rng.range(30,60);
     this.active=null;
     this.lastMeal=-Infinity;
     this.lastState=null;
@@ -48,7 +49,7 @@ export class RareEvents {
       }
       return;
     }
-    if(p.time<this.next||!eligible.length)return;
+    if(p.time<this.next||!eligible.length||p.micro?.active||p.encounters?.object)return;
     const choices=eligible.filter(n=>(this.cooldowns[n]??0)<=p.time);
     if(!choices.length)return;
     const trait={mandarin:p.persona.playfulness,butterfly:p.persona.curiosity,bath:p.persona.laziness};
@@ -56,11 +57,12 @@ export class RareEvents {
       (Object.hasOwn(trait,name) ? .5+1.5*(trait[name]??.5) : 1));
     let roll=this.rng.next()*weights.reduce((a,b)=>a+b,0);
     const name=choices.find((_,i)=>(roll-=weights[i])<0)??choices.at(-1);
-    this.active={name,serial:p.stateSerial,src:p.support?.src,started:p.time,until:p.time+DURATIONS[name],
+    const duration=SCENES[name]?this.rng.range(...SCENES[name]):DURATIONS[name];
+    this.active={name,serial:p.stateSerial,src:p.support?.src,started:p.time,until:p.time+duration,
       before:p.habits?.measure(name,p)};
     this.cooldowns[name]=p.time+(name==='dream'?900:
-      ['mandarin','bath','butterfly'].includes(name)?480:180);
-    this.next=p.time+this.rng.range(90,180);
+      Object.hasOwn(SCENES,name)?240:90);
+    this.next=p.time+duration+this.rng.range(45,90);
   }
   get cue(){return this.active?'rare_'+this.active.name:null;}
 }

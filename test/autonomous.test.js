@@ -43,7 +43,7 @@ test('complete butterfly trip approaches, watches, returns to learned rest and l
   pet.start(action.name,butterflyTrip(pet),0,action);
   const phases=new Set(),before=pet.needs.curiosity;
   let atWatch=null,atRest=null;
-  for(let i=0;i<30/DT;i++){
+  for(let i=0;i<40/DT;i++){
     tick(pet,world);
     if(pet.script?.name!==action.name)break;
     phases.add(pet.intentPhase);

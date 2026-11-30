@@ -79,7 +79,8 @@ test('a short selected bath survives ordinary reconsideration and completes but 
   pet.rare.next=0;pet.rare.cooldowns.scratch=Infinity;pet.rare.cooldowns.mandarin=Infinity;
   pet.step(DT,{world,hour:12});
   assert.equal(pet.rare.cue,'rare_bath');
-  for(let i=0;i<365;i++)pet.step(DT,{world,hour:12});
+  const until=pet.rare.active.until;
+  while(pet.time<=until+DT)pet.step(DT,{world,hour:12});
   assert.equal(pet.rare.cue,null);
   assert.equal(pet.habits.rewards.bath.count,1);
   pet.start('sit',hold(pet,'sit',10,{look:false}),0);

@@ -192,7 +192,7 @@ export function* nap(pet, secs, { untilUserBack = false, alreadyAsleep = false }
   }
   if (!untilUserBack || pet.brain.hunger < 0.78) break;
   pet.intentPhase = 'nightSnack';
-  yield* meal(pet);
+  yield* meal(pet,'nightSnack');
   if (!pet.ctx.night || pet.ctx.idleSec <= 600 || pet.brain.hunger >= 0.25) break;
   pet.intentPhase = 'nightSettle';
   yield* hold(pet, 'sit', 2, {look:false});
@@ -356,19 +356,22 @@ export function* restRitual(pet, target) {
 
 export function* meal(pet, phase = 'eatMeal') {
   const initialHunger = pet.brain.hunger;
-  const duration = Math.max(pet.rng.range(4, 10), (initialHunger - 0.08) / 0.095 + 0.1);
+  const duration = pet.rng.range(8, 12);
+  // Eat the portion gradually instead of becoming full after two bites.
+  pet.mealRate = Math.max(0,initialHunger - 0.06) / duration;
   pet.intentPhase = phase;
+  if(pet.support)pet.facing=pet.support.x2-pet.x>=pet.x-pet.support.x1?1:-1;
   pet.setState('eat');
   for (let t=0;t<duration;t+=pet.dt) {
-    if (t>=1.5 && pet.brain.hunger<=0.08) break;
-    const progress = Math.max(t/duration, (initialHunger-pet.brain.hunger)/Math.max(0.1,initialHunger-0.08));
+    const progress = t/duration;
     pet.dailyCue = progress>=0.72 ? 'mealLast' : progress>=0.35 ? 'mealSmall' : null;
     yield;
   }
+  pet.mealRate=null;
   pet.dailyCue = null;
   if (pet.brain.hunger<0.25) {
     pet.intentPhase = 'satisfied';
-    yield* cueHold(pet, 'satisfied', 'idle', 1, {look:false});
+    yield* cueHold(pet, 'satisfied', 'idle', 1.5, {look:false});
   }
 }
 
@@ -418,7 +421,7 @@ export function* butterflyTrip(p){
   p.setState('idle');
   p.facing=dir;
   const before=p.habits.measure('butterfly',p);
-  for(let t=0;t<4;t+=p.dt){
+  for(let t=0;t<10;t+=p.dt){
     if(!tripAllowed(p,p.ctx,o))return;
     p.needs.curiosity=Math.max(0,p.needs.curiosity-.025*p.dt);
     yield;
@@ -628,9 +631,9 @@ export const ACTIONS = [
     *run(p) { yield* hold(p, 'groom', p.rng.range(2.5, 4.5), { look: false }); },
   },
   {
-    name: 'eat', cooldown: 50, interruptible: true,
-    can: p => p.brain.hunger > 0.15,
-    score: (p, c) => 0.14 + 0.25 * (1 - p.needs.energy) * c.alert + 0.1 * p.needs.boredom,
+    name: 'eat', cooldown: 50,
+    can: p => p.brain.hunger > 0.22 && p.safeRest(),
+    score: (p, c) => 0.18 + 1.4 * p.brain.hunger + 0.15 * (1 - p.needs.energy) * c.alert,
     *run(p) { yield* meal(p); },
   },
   {

@@ -10,7 +10,7 @@ export class TurnClock {
     const eligible=compatible&&anim.frames===6&&anim.fps===12&&
       p.mode==='ground'&&!p.asleep&&
       !quiet&&!contact&&!p.ctx?.quiet&&!p.ctx?.hovered&&!p.ctx?.gentleHand&&
-      !p.ctx?.grab&&!p.ctx?.pointerDown&&!p.dailyCue&&!p.rare?.cue&&p.script?.name!=='stroked';
+      !p.ctx?.grab&&!p.ctx?.pointerDown&&!p.dailyCue&&!p.rare?.cue&&!p.micro?.cue&&p.script?.name!=='stroked';
     const previous=this.last;
     this.last={facing,eligible,serial:p.stateSerial,src:p.support?.src};
     const same=previous?.serial===p.stateSerial&&previous?.src===p.support?.src;

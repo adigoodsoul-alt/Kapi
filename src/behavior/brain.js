@@ -111,7 +111,7 @@ export class Brain {
     this.joy += (0.5 - this.joy) * Math.min(1, dt / 80);
     if (pet.state === 'play') this.joy = clamp(this.joy + dt * 0.018);
     if (pet.state === 'eat') {
-      this.hunger = clamp(this.hunger - dt * 0.095);
+      this.hunger = clamp(this.hunger - dt * (pet.mealRate??0.095));
       this.joy = clamp(this.joy + dt * 0.012);
     } else {
       this.hunger = clamp(this.hunger + dt * (pet.asleep

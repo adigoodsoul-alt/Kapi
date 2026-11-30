@@ -17,6 +17,7 @@ import {livingHint,propHint,encounterProp} from '../render/props.js';
 import {EmotionClock} from '../render/emotions.js';
 import {TurnClock} from '../render/turn-clock.js';
 import {PointerGesture} from './pointer-gesture.js';
+import {AnimationStats} from '../render/animation-stats.js';
 
 const api = window.kapi;
 const renderer = new Renderer(document.getElementById('scene'));
@@ -26,6 +27,8 @@ const motion = new MotionClock();
 const emotions = new EmotionClock();
 const turns = new TurnClock();
 const hand=new PointerGesture();
+const stats=new AnimationStats();
+let nextStats=0;
 
 let world = null, pet = null, loop = null;
 let scale = 3, debug = false;
@@ -183,6 +186,8 @@ function reportFailure(where, err) {
   pet.intentPhase = null;
   pet.dailyCue = null;
   pet.rare.active = null;
+  pet.micro.active = null;
+  pet.mealRate = null;
   pet.encounters.clear();
   pet.airborne = false;
   if (pet.mode !== 'ground') pet.startFalling();
@@ -224,6 +229,12 @@ function tick() {
   const prop=propHint(pet,view,quiet,frameBox,bank.set?.visualFinal2);
   const encounter=encounterProp(pet,quiet);
   const effects=emotions.sample(pet,view,frameBox,quiet,bank.set?.emotionEffects,bank.set?.visualFinal3);
+  stats.sample(bank.image(view.anim)?view.anim.name:null,
+    [prop,encounter].filter(Boolean).map(p=>p.key.split(':')[0]),elapsed,!quiet);
+  if(pet.time>=nextStats){
+    nextStats=pet.time+5;
+    api.animationStats(stats.drain());
+  }
   const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${facing}:${debug}:${prop?.key??''}:${encounter?.key??''}:${effects.map(e=>e.key).join(',')}`;
   if (key !== lastKey) {
     lastKey = key;

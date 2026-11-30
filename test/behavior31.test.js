@@ -74,5 +74,5 @@ test('rare reactions have a bounded global interval and longer dream cooldown',(
   r.tick(p);
   assert.equal(r.cue,'rare_dream');
   assert.equal(r.cooldowns.dream-p.time,900);
-  assert.ok(r.next-p.time>=90&&r.next-p.time<=180);
+  assert.ok(r.next-p.time>=46.5&&r.next-p.time<=91.5);
 });

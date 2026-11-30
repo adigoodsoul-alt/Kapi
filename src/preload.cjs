@@ -18,4 +18,5 @@ contextBridge.exposeInMainWorld('kapi', {
   log: msg => ipcRenderer.send('log', msg),      // so failures reach the console
   ready: () => ipcRenderer.send('ready'),
   memory: snapshot => ipcRenderer.send('brain-memory', snapshot),
+  animationStats: delta => ipcRenderer.send('animation-stats', delta),
 });

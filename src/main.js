@@ -23,6 +23,7 @@ import { MouseCapture } from './sense/mouse-capture.js';
 import { GetWindowRect, GetAsyncKeyState } from './sense/win32.js';
 import {RecoveryBudget} from './render/recovery-budget.js';
 import {resolveProfileSprites} from './render/profile-sprites.js';
+import {mergeStats} from './render/animation-stats.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let spritesDir = process.env.KAPI_SPRITES ? path.resolve(process.env.KAPI_SPRITES) : path.join(root, 'sprites');
@@ -48,6 +49,8 @@ let watcher = null, watcherTimer = null, watchTyping = !process.env.KAPI_NO_UIA,
 let overlayReady = false, previewReady = false;
 let quiet = false;
 let quitting=false;
+const animationStats={version:1,tracks:Object.create(null),scenes:Object.create(null)};
+let statsWarned=false;
 
 // --- installed copy ----------------------------------------------------------
 
@@ -475,6 +478,17 @@ app.whenReady().then(() => {
   ipcMain.on('brain-memory', (e, snapshot) => {
     if (e.sender !== overlay?.webContents) return;
     if(memoryStore.save(snapshot))memory=normalizeMemory(snapshot);
+  });
+  ipcMain.on('animation-stats',(e,delta)=>{
+    if(e.sender!==overlay?.webContents)return;
+    mergeStats(animationStats,delta,Object.keys(sprites?.animations??{}));
+    const file=path.join(app.getPath('userData'),'animation-stats.json');
+    try{
+      fs.writeFileSync(file+'.tmp',JSON.stringify(animationStats),{encoding:'utf8',mode:0o600});
+      fs.renameSync(file+'.tmp',file);
+    }catch(err){
+      if(!statsWarned){statsWarned=true;console.log('статистика анимаций: '+err.message);}
+    }
   });
   ipcMain.on('rate', (e, rate) => {if(e.sender===overlay?.webContents)sensors?.setRate(rate);});
   ipcMain.on('log', (_e, msg) => console.log(String(msg).slice(0, 2000)));

@@ -21,11 +21,13 @@ const rc3=buildMasterPreview(path.join(work,'rc3-stock-fixture'),{final4:true});
 assert.equal(spriteFingerprint(rc3),info.priorRC3Fingerprint);
 const realRC4=path.resolve('dist/Kapi-2.0.0-rc.4-win-x64/resources/app/sprites');
 if(fs.existsSync(realRC4))assert.equal(spriteFingerprint(realRC4),info.priorRC3Fingerprint);
+const realRC5=path.resolve('dist/Kapi-2.0.0-rc.5-win-x64/resources/app/sprites');
+if(fs.existsSync(realRC5))assert.deepEqual(hashes(realRC5),expected);
 assert.equal(spriteFingerprint(prior),info.previousFingerprint);
 const realPrior=path.resolve('dist/Kapi-2.0.0-rc.2-win-x64/resources/app/sprites');
 if(fs.existsSync(realPrior))assert.equal(spriteFingerprint(realPrior),info.previousFingerprint);
 const persona={shyness:.5,laziness:.5,curiosity:.5,playfulness:.5,seed:1};
-for(const scenario of ['fresh','legacy','rc2-stock','rc2-custom','rc4-stock','rc4-custom']){
+for(const scenario of ['fresh','legacy','rc2-stock','rc2-custom','rc4-stock','rc4-custom','rc5-stock']){
   const profile=path.join(work,scenario);
   fs.mkdirSync(profile);
   fs.writeFileSync(path.join(profile,'personality.json'),JSON.stringify(persona));
@@ -44,10 +46,15 @@ for(const scenario of ['fresh','legacy','rc2-stock','rc2-custom','rc4-stock','rc
     original=hashes(path.join(profile,'sprites'));
     fs.writeFileSync(path.join(profile,'brain-memory.json'),'{"version":2,"trust":0.72,"rest":[60,0,0]}');
   }
-  const oldFolder=scenario.startsWith('rc4-')?'sprites-rc3':'sprites';
+  const oldFolder=scenario==='rc5-stock'?'sprites-rc5':scenario.startsWith('rc4-')?'sprites-rc3':'sprites';
   if(scenario.startsWith('rc4-')){
     fs.cpSync(rc3,path.join(profile,oldFolder),{recursive:true});
     if(scenario==='rc4-custom')fs.writeFileSync(path.join(profile,oldFolder,'user-note.txt'),'custom resource, preserve');
+    original=hashes(path.join(profile,oldFolder));
+    fs.writeFileSync(path.join(profile,'brain-memory.json'),'{"version":2,"trust":0.72,"rest":[60,0,0]}');
+  }
+  if(scenario==='rc5-stock'){
+    fs.cpSync(bundle,path.join(profile,oldFolder),{recursive:true});
     original=hashes(path.join(profile,oldFolder));
     fs.writeFileSync(path.join(profile,'brain-memory.json'),'{"version":2,"trust":0.72,"rest":[60,0,0]}');
   }
@@ -73,7 +80,7 @@ for(const scenario of ['fresh','legacy','rc2-stock','rc2-custom','rc4-stock','rc
   assert.ok(samples.every(s=>s.uia.alive&&s.uia.heartbeats>0),'UIA missing');
   assert.equal(fs.existsSync(path.join(profile,'autostart.json')),false);
   assert.equal(hash(path.join(profile,'personality.json')),personalityHash);
-  const upgraded=['fresh','rc2-stock','rc4-stock'].includes(scenario);
+  const upgraded=['fresh','rc2-stock','rc4-stock','rc5-stock'].includes(scenario);
   const selected=path.join(profile,upgraded?'sprites-rc5':oldFolder);
   assert.ok(result.out.includes('спрайты: '+selected),result.out);
   assert.deepEqual(hashes(selected),upgraded?expected:original);
@@ -84,11 +91,15 @@ for(const scenario of ['fresh','legacy','rc2-stock','rc2-custom','rc4-stock','rc
     const memory=JSON.parse(fs.readFileSync(path.join(profile,'brain-memory.json'),'utf8'));
     assert.equal(memory.version,2);assert.equal(memory.trust,.72);
   }
-  if(scenario.startsWith('rc2-')||scenario.startsWith('rc4-')){
+  if(scenario.startsWith('rc2-')||scenario.startsWith('rc4-')||scenario==='rc5-stock'){
     const memory=JSON.parse(fs.readFileSync(path.join(profile,'brain-memory.json'),'utf8'));
     assert.equal(memory.version,2);assert.equal(memory.trust,.72);
     assert.equal(fs.existsSync(path.join(profile,'brain-memory.json.v1.bak')),false);
   }
+  const stats=JSON.parse(fs.readFileSync(path.join(profile,'animation-stats.json'),'utf8'));
+  assert.equal(stats.version,1);
+  assert.ok(Object.keys(stats.tracks).length>0,'no visible tracks counted');
+  assert.ok(Object.values(stats.tracks).every(r=>Number.isSafeInteger(r.starts)&&r.seconds>=0));
   console.log(scenario+': packaged RC, UIA, assets, profile PASS');
 }
 assert.deepEqual(hashes(bundle),expected);

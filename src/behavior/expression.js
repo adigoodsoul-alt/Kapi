@@ -13,6 +13,7 @@ export function expression(pet) {
   const cue = {yawn:'daily_yawn',stretch:'motion_stretch',sniff:'daily_sniff',
     satisfied:'daily_satisfied',wary:'daily_wary',delight:'daily_delight'}[pet.dailyCue];
   if (cue) return cue;
+  if(pet.micro?.cue)return pet.micro.cue;
   if (script?.name === 'stroked' && intentPhase === 'enjoyContact') return 'affection';
   if (state === 'idle' && (intentPhase === 'noticeReturn' || intentPhase === 'routeSurvey')) return 'alert';
   if (state === 'idle' && ['survey','spotButterfly','watchButterfly','morningSurvey'].includes(intentPhase)) return 'alert';

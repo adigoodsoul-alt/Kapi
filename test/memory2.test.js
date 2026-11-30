@@ -114,7 +114,8 @@ test('only completed object encounters teach preferences',()=>{
   for(let i=0;i<80;i++)pet.step(DT,{world,hour:12});
   pet.rare.next=0;pet.rare.cooldowns.sneeze=Infinity;
   pet.step(DT,{world,hour:12});assert.equal(pet.rare.cue,'rare_butterfly');
-  for(let i=0;i<250;i++)pet.step(DT,{world,hour:12});
+  const until=pet.rare.active.until;
+  while(pet.time<=until+DT)pet.step(DT,{world,hour:12});
   assert.equal(pet.habits.rewards.butterfly.count,1);
   assert.ok(pet.habits.rewards.butterfly.mean>0);
   pet.rare.next=0;pet.rare.cooldowns.butterfly=0;
