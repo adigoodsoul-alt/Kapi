@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('kapi', {
   onLayout: on('layout'),
   onDebug: on('debug'),
   onCancelCapture: on('cancel-capture'),
+  onNativePress: on('native-press'),
+  onNativeRelease: on('native-release'),
   hit: box => ipcRenderer.send('hit', box),      // where the pet is, for hit testing
   capture: on_ => ipcRenderer.send('capture', on_), // hold the mouse while dragging
   rate: rate => ipcRenderer.send('rate', rate),  // 'active' | 'sleep'

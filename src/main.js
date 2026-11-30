@@ -433,10 +433,25 @@ app.whenReady().then(() => {
   sensors = new Sensors({
     skipWindows: ownWindows,
     iconMode: process.env.KAPI_ICONS || null,
-    onButtons: (leftDown, now) => {
-      if (!capture.sample(leftDown, now)) return;
-      if (overlay && !overlay.isDestroyed()) overlay.webContents.send('cancel-capture');
-      updateMousePass();
+    onButtons: (leftDown, now, point) => {
+      const live=overlayReady&&!quiet&&overlay&&!overlay.isDestroyed()&&!overlay.webContents.isCrashed();
+      const inside=hitBox&&point.x>=hitBox.x+12&&point.x<=hitBox.x+hitBox.w-12&&
+        point.y>=hitBox.y+12&&point.y<=hitBox.y+hitBox.h-12;
+      const released=capture.leftDown===true&&!leftDown;
+      if(capture.pressEdge(leftDown,!!(live&&!ignoring&&hovering&&inside))){
+        overlay.webContents.send('native-press',point);
+        updateMousePass(point);
+      }
+      const consumed=capture.active;
+      if(released&&capture.active){
+        capture.set(false);
+        if(live)overlay.webContents.send('native-release',point);
+        updateMousePass(point);
+      }else if(capture.sample(leftDown,now)){
+        if(live)overlay.webContents.send('native-release',point);
+        updateMousePass(point);
+      }
+      return consumed;
     },
     onUpdate: snap => {
       if (typeof snap.quiet === 'boolean') setQuiet(snap.quiet);

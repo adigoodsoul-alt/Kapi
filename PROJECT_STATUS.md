@@ -147,6 +147,13 @@ RC3 Acceptance: аудит 50 PNG / 254 кадров / 37080
 один worker, exit 0. Добавлена команда двухчасового прогона,
 сам многочасовой прогон и ручная приёмка открыты.
 См. docs/reports/RC3_ACCEPTANCE_REPORT.md.
+RC4: исправления обратной связи владельца — резервное
+распознавание перетаскивания, расширение спокойных событий,
+разнообразие занятий и сокращение обычного сна ночью при
+активном пользователе. 6 новых тестов PASS, 216/217 в общем
+прогоне, отдельный повтор тайм-аута PASS; четыре packaged PASS.
+dist/Kapi-2.0.0-rc.4-win-x64/Kapi.exe, графика RC3 сохранена.
+См. docs/reports/RC4_LIVE_FEEDBACK_REPORT.md.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

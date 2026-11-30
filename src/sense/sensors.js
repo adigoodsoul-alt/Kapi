@@ -144,7 +144,7 @@ export class Sensors {
 
     // Mouse buttons only, so a click near the pet can startle her.
     const buttons = (GetAsyncKeyState(VK_LBUTTON) & 0x8000 ? 1 : 0) | (GetAsyncKeyState(VK_RBUTTON) & 0x8000 ? 2 : 0);
-    this.onButtons(!!(buttons & 1), now);
+    const consumed=this.onButtons(!!(buttons & 1), now, {x:p.x,y:p.y});
     const pressed = buttons & ~this.buttons;
     const changedButtons = buttons !== this.buttons;
     this.buttons = buttons;
@@ -158,7 +158,8 @@ export class Sensors {
     if (still) return;
     this.sentIdle = idle;
     this.sentHour = hour;
-    this.onUpdate({ cursor: { ...c, buttons }, idleSec: idle, hour, click: pressed ? { x: p.x, y: p.y } : null });
+    this.onUpdate({ cursor: { ...c, buttons }, idleSec: idle, hour,
+      click: (pressed & (consumed?2:3)) ? { x: p.x, y: p.y } : null });
   }
 
   pollWindows() {

@@ -67,12 +67,12 @@ test('unsafe support still encourages retreat, while stable fresh lookout does n
   assert.ok(d.score(pet)>.65);
 });
 
-test('rare reactions have longer dream cooldown and wider global spacing',()=>{
+test('rare reactions have a bounded global interval and longer dream cooldown',()=>{
   const r=new RareEvents(73);r.next=0;
   const p={ctx:{},mode:'ground',state:'sleep',stateTime:30,stateSerial:1,asleep:true,
     brain:{stress:0,joy:.8,hunger:.2},needs:{energy:.8},persona:{},safeRest:()=>true,time:100};
   r.tick(p);
   assert.equal(r.cue,'rare_dream');
-  assert.ok(r.cooldowns.dream-p.time>=1800);
-  assert.ok(r.next-p.time>=300);
+  assert.equal(r.cooldowns.dream-p.time,900);
+  assert.ok(r.next-p.time>=90&&r.next-p.time<=180);
 });

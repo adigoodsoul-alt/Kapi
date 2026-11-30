@@ -175,7 +175,7 @@ export function* nap(pet, secs, { untilUserBack = false, alreadyAsleep = false }
   for (let t = 0; ; t += pet.dt) {
     if (untilUserBack ? !pet.ctx.night || (t > 5 && pet.ctx.idleSec < 3) : t >= secs) break;
     if (t >= 20 && pet.brain.hunger >= 0.78) break;
-    if (!untilUserBack && t > 20 && pet.needs.energy >= 1 && !pet.ctx.night) break;
+    if (!untilUserBack && t > 20 && pet.needs.energy >= 1 && (!pet.ctx.night||pet.ctx.idleSec<600)) break;
     yield;
   }
   const slept = pet.time - sleepStarted;
@@ -250,7 +250,8 @@ export function* dragged(pet) {
   pet.mode = 'held';
   pet.setState('dragged');
   const g0 = pet.ctx.grab;
-  const dx = pet.x - g0.x, dy = pet.y - g0.y;
+  const dx = Number.isFinite(g0.offsetX)?g0.offsetX:pet.x-g0.x;
+  const dy = Number.isFinite(g0.offsetY)?g0.offsetY:pet.y-g0.y;
   let last = g0, vx = 0, vy = 0;
   while (pet.ctx.grab) {
     const g = pet.ctx.grab;
@@ -524,7 +525,7 @@ export const ACTIONS = [
       - (!p.safeRest() && p.dropOptions().length ? 0.18 : 0),
     *run(p, c) {
       const secs = c.night
-        ? p.rng.range(300, 900)
+        ? c.idleSec>=600?p.rng.range(300,900):p.rng.range(45,120)
         : p.rng.range(30, 90) * (0.6 + p.persona.laziness) * (1.5 - c.alert);
       yield* nap(p, secs);
     },

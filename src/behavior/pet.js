@@ -62,6 +62,7 @@ export class Pet {
     this.time = 0; this.dt = 0; this.ctx = null;
     this.script = null;       // { name, gen, priority, action, score }
     this.cooldowns = {}; this.recent = []; this.nextReconsider = 0;
+    this.activityLast={};
 
     this.habituation = 0; this.scareUntil = 0;
     this.lastCursorNear = -Infinity; this.cursorInterest = 0; this.lookTimer = 0;
@@ -181,6 +182,7 @@ export class Pet {
       poke: !quiet && !!input.poke, click: quiet ? null : input.click || null,
       typing: quiet ? null : input.typing || null, hovered: !quiet && hovered,contactBox,
       pointerDown: !!input.pointerDown || !!cursor?.buttons,
+      handPressed:!quiet&&!!input.pointerDown,
       quiet,
     };
   }
@@ -252,7 +254,7 @@ export class Pet {
     // A hand resting on her is not a threat: she goes on with what she was
     // doing, but does not bolt from the cursor that is about to grab her.
     const p = this.persona, cur = c.cursor;
-    if (!c.hovered && !c.gentleHand && pri < PRIORITY.scared && this.time > this.scareUntil) {
+    if (!c.hovered && !c.gentleHand && !c.handPressed && pri < PRIORITY.scared && this.time > this.scareUntil) {
       const radius = this.body.w * 1.1 + 150 * p.shyness;
       const limit = 2200 * (1.35 - 0.8 * p.shyness) * (1 + this.habituation) * (this.asleep ? 1.8 : 1)
         * (1 + 0.35 * (this.brain.trust - 0.5)) * (1 - 0.12 * this.brain.stress);
@@ -270,7 +272,7 @@ export class Pet {
 
     // Long system idle at night: sleep until the user is back (an ordinary
     // nap already in progress turns into this).
-    if (c.night && c.idleSec > 600 && pri < PRIORITY.nightSleep && this.time - this.wokeAt > 60) {
+    if (c.night && c.idleSec > 600 && !c.handPressed && pri < PRIORITY.nightSleep && this.time - this.wokeAt > 60) {
       const alreadyAsleep = this.asleep;
       this.start('nightSleep', nap(this, 0, { untilUserBack: true, alreadyAsleep }), PRIORITY.nightSleep);
       return;
@@ -322,6 +324,7 @@ export class Pet {
       if (a.can && !a.can(this, c)) continue;
       const repeats = this.recent.filter(n => n === a.name).length;
       const u = a.score(this, c) + this.brain.bias(a.name) + this.brain.moodBias(a.name) + this.habits.bias(a.name)
+        + this.varietyBias(a.name,c)
         + (c.quiet||repeats>=2||this.brain.hunger>=.7||this.needs.energy<=.3
           ?0:this.continuity.bias(a.name,this.time)) + this.rng.gauss() * 0.08 - 0.12 * repeats;
       if (!best || u > best.u) best = { action: a, u };
@@ -329,9 +332,18 @@ export class Pet {
     return best;
   }
 
+  varietyBias(name,c){
+    if(!['groom','play','eat'].includes(name)||name==='eat'&&this.brain.hunger<.3)return 0;
+    if(c.quiet||c.pointerDown||c.hovered||c.gentleHand||
+        (c.night&&c.idleSec>=600)||this.needs.energy<.38||this.brain.stress>.3||
+        this.brain.hunger>=.7||!this.safeRest())return 0;
+    return .28*Math.min(1,Math.max(0,this.time-(this.activityLast[name]??0))/240);
+  }
+
   begin(c, choice) {
     if (!choice || this.mode !== 'ground') return; // every action starts from a shelf
     this.recent = [choice.action.name, ...this.recent].slice(0, 4);
+    this.activityLast[choice.action.name]=this.time;
     this.start(choice.action.name, choice.action.run(this, c), 0, choice.action, choice.u);
   }
 
@@ -340,12 +352,19 @@ export class Pet {
     // intentions on a support while fullscreen/quiet suppresses input.
     if(c.quiet&&this.mode==='ground'&&['greet','pester','approachCursor','watchCursor','companionship'].includes(this.script?.name))
       this.endScript();
+    // Let an accepted mouse-down finish becoming a drag or pat without
+    // moving the body out of the hand. Physical interrupts still win.
+    if(c.handPressed&&!c.grab&&this.mode==='ground')return;
     if(c.gentleHand&&this.mode==='ground'&&(this.script?.priority??0)<PRIORITY.nightSleep){
       // Stop an ordinary walk without freezing a walking sprite in mid-step.
       // Do not complete or reward an interrupted autonomous action.
       if(this.state==='walk'){this.endScript();this.setState('idle');}
       return;
     }
+    // A selected short calm activity must get enough time to finish, not
+    // be silently cut off by an ordinary score reconsideration.
+    if(this.rare.active&&!this.asleep&&(this.script?.priority??0)===0&&
+        this.rare.eligible(this).includes(this.rare.active.name))return;
     // Nothing to stand on and nothing running: she is stuck (a script died
     // mid-air, say). Drop her; the fall interrupt takes it from there.
     if (this.mode !== 'ground' && !this.script) {

@@ -102,7 +102,7 @@ test('rare event cannot start on moving pet, unsafe surface, in quiet mode or du
   const next=r.next;
   step(pet,world,{grab:{x:pet.x,y:pet.y-20}});
   assert.equal(r.cue,null);assert.equal(expression(pet),null);
-  assert.ok(next-pet.time>=179);
+  assert.ok(next-pet.time>=89);
 });
 
 test('dream does not wake the pet; per-event cooldown survives cancellation',()=>{
@@ -131,9 +131,9 @@ test('rare scheduler is reproducible and globally bounded over an hour',t=>{
   };
   const events=run(4);
   assert.deepEqual(events,run(4));
-  assert.ok(events.length>=4&&events.length<=20);
-  for(let i=1;i<events.length;i++)assert.ok(events[i][0]-events[i-1][0]>=180);
+  assert.ok(events.length>=12&&events.length<=40);
+  for(let i=1;i<events.length;i++)assert.ok(events[i][0]-events[i-1][0]>=90);
   const mandarin=events.filter(e=>e[1]==='rare_mandarin');
-  for(let i=1;i<mandarin.length;i++)assert.ok(mandarin[i][0]-mandarin[i-1][0]>=1200);
+  for(let i=1;i<mandarin.length;i++)assert.ok(mandarin[i][0]-mandarin[i-1][0]>=480-1e-8);
   t.diagnostic('one calm hour: '+events.length+' rare events, '+mandarin.length+' mandarin');
 });

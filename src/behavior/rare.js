@@ -4,7 +4,7 @@ const DURATIONS={sneeze:.7,scratch:1.2,hiccup:.8,dream:1.5,mandarin:2.4,butterfl
 export class RareEvents {
   constructor(seed){
     this.rng=makeRng((seed^0x7f4a7c15)>>>0);
-    this.next=this.rng.range(120,240);
+    this.next=this.rng.range(45,90);
     this.active=null;
     this.lastMeal=-Infinity;
     this.lastState=null;
@@ -12,17 +12,21 @@ export class RareEvents {
   }
   eligible(p){
     const c=p.ctx;
-    if(!c||c.quiet||c.grab||c.pointerDown||c.hovered||p.mode!=='ground'||
+    if(!c||c.quiet||c.grab||c.pointerDown||c.hovered||c.gentleHand||p.mode!=='ground'||
        p.dailyCue||p.brain.stress>.3||!p.safeRest())return [];
     if(p.asleep)return p.state==='sleep'&&p.stateTime>=20?['dream']:[];
-    if(!['idle','sit'].includes(p.state)||p.stateTime<1||
-       !['idle','sit'].includes(p.script?.name)||p.needs.energy<.25)return [];
+    const name=p.script?.name;
+    const resting=['idle','sit','wander','watchCursor'].includes(name)||
+      name==='explore'&&p.intentPhase==='lookout'||
+      name==='returnToRest'&&['settle','relax'].includes(p.intentPhase);
+    if(!['idle','sit'].includes(p.state)||p.stateTime<1||!resting||
+       p.needs.energy<.25||p.brain.hunger>=.75)return [];
     const choices=p.state==='sit'?['scratch']:['sneeze'];
     if(p.state==='idle'&&p.time-this.lastMeal<25)choices.push('hiccup');
-    if(p.state==='sit'&&p.persona.playfulness>.6&&p.brain.joy>.55&&p.needs.energy>.45)choices.push('mandarin');
+    if(p.state==='sit'&&p.brain.joy>=.45&&p.needs.energy>.4)choices.push('mandarin');
     const room=p.support?.kind==='floor'&&Math.min(p.x-p.support.x1,p.support.x2-p.x)>p.body.w;
-    if(room&&p.state==='idle'&&p.persona.curiosity>.7&&p.needs.energy>.45&&!p.encounters?.object)choices.push('butterfly');
-    if(room&&p.state==='sit'&&p.persona.laziness>.6&&p.brain.hunger<.5)choices.push('bath');
+    if(room&&p.state==='idle'&&p.needs.energy>.4&&!p.encounters?.object)choices.push('butterfly');
+    if(room&&p.state==='sit'&&p.brain.hunger<.65)choices.push('bath');
     return choices;
   }
   tick(p,dt=0){
@@ -47,14 +51,16 @@ export class RareEvents {
     if(p.time<this.next||!eligible.length)return;
     const choices=eligible.filter(n=>(this.cooldowns[n]??0)<=p.time);
     if(!choices.length)return;
-    const weights=choices.map(name=>1+5*(p.habits?.bias(name)??0));
+    const trait={mandarin:p.persona.playfulness,butterfly:p.persona.curiosity,bath:p.persona.laziness};
+    const weights=choices.map(name=>(1+5*(p.habits?.bias(name)??0))*
+      (Object.hasOwn(trait,name) ? .5+1.5*(trait[name]??.5) : 1));
     let roll=this.rng.next()*weights.reduce((a,b)=>a+b,0);
     const name=choices.find((_,i)=>(roll-=weights[i])<0)??choices.at(-1);
     this.active={name,serial:p.stateSerial,src:p.support?.src,started:p.time,until:p.time+DURATIONS[name],
       before:p.habits?.measure(name,p)};
-    this.cooldowns[name]=p.time+(name==='dream'?1800:
-      ['mandarin','bath','butterfly'].includes(name)?1800:900);
-    this.next=p.time+this.rng.range(300,900);
+    this.cooldowns[name]=p.time+(name==='dream'?900:
+      ['mandarin','bath','butterfly'].includes(name)?480:180);
+    this.next=p.time+this.rng.range(90,180);
   }
   get cue(){return this.active?'rare_'+this.active.name:null;}
 }

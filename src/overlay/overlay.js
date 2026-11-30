@@ -16,6 +16,7 @@ import { MotionClock, motionHint, moodHint } from '../render/motion.js';
 import {livingHint,propHint,encounterProp} from '../render/props.js';
 import {EmotionClock} from '../render/emotions.js';
 import {TurnClock} from '../render/turn-clock.js';
+import {PointerGesture} from './pointer-gesture.js';
 
 const api = window.kapi;
 const renderer = new Renderer(document.getElementById('scene'));
@@ -24,6 +25,7 @@ const animator = new Animator();
 const motion = new MotionClock();
 const emotions = new EmotionClock();
 const turns = new TurnClock();
+const hand=new PointerGesture();
 
 let world = null, pet = null, loop = null;
 let scale = 3, debug = false;
@@ -110,12 +112,32 @@ api.onInit(init => {
 api.onSprites(s => { if (pet) applySprites(s); });
 api.onLayout(l => { if (pet) applyLayout(l); });
 api.onDebug(on => { debug = on; renderer.clearAll(); lastKey = ''; });
-api.onCancelCapture(() => { press = null; grab = null; });
+function syncHand(){press=hand.press;grab=hand.grab;}
+function cancelHand(){hand.cancel();syncHand();}
+function beginHand(point){
+  if(quiet||!pet)return;
+  if(hand.begin(point,performance.now(),pet)){
+    sense.cursor={...sense.cursor,...point};
+    syncHand();
+    click=null;
+    api.capture(true);
+  }
+}
+function releaseHand(point){
+  const result=hand.release(point,performance.now());
+  syncHand();
+  if(!result)return;
+  if(result.pat)poke=true;
+  api.capture(false);
+}
+api.onCancelCapture(cancelHand);
+api.onNativePress(beginHand);
+api.onNativeRelease(releaseHand);
 
 api.onSense(s => {
   if ('quiet' in s && quiet !== s.quiet) {
     quiet = s.quiet;
-    press = grab = null;
+    cancelHand();
     poke = false;
     click = null;
     hovered = false;
@@ -125,7 +147,7 @@ api.onSense(s => {
   if (s.cursor) sense.cursor = s.cursor;
   if (s.idleSec !== undefined) sense.idleSec = s.idleSec;
   if (s.hour !== undefined) sense.hour = s.hour;
-  if (s.click) click = s.click;
+  if (s.click&&!press) click = s.click;
   if (s.windows) { windows = s.windows; if (s.monitors) layout.monitors = s.monitors; if (world) rebuildWorld(); }
   if (s.icons) { icons = s.icons; if (world) rebuildWorld(); }
   if ('typing' in s) { typing = s.typing; if (world) rebuildWorld(); }
@@ -184,8 +206,7 @@ function tick() {
   lastT = now;
 
   // Holding still for a moment counts as grabbing her, not poking.
-  if (press && !press.moved && now - press.at > 250) press.moved = true;
-  if (press && press.moved && sense.cursor) grab = { x: sense.cursor.x, y: sense.cursor.y };
+  if(press&&sense.cursor){hand.update(sense.cursor,now);syncHand();}
 
   const alpha = loop.advance(elapsed);
   const hint = livingHint(pet,motionHint(pet, bank.set) || expression(pet) || moodHint(pet,bank.set),bank);
@@ -237,21 +258,19 @@ addEventListener('resize', () => { if (pet) applyLayout(layout); });
 
 addEventListener('mousedown', e => {
   if (quiet || e.button !== 0 || !pet) return;
-  const p = toWorld(e);
-  press = { ...p, at: performance.now(), moved: false };
-  api.capture(true);
+  const p=toWorld(e);
+  if(!hitBox||p.x<hitBox.x||p.x>hitBox.x+hitBox.w||p.y<hitBox.y||p.y>hitBox.y+hitBox.h)return;
+  beginHand(p);
 });
 
 addEventListener('mousemove', e => {
   if (!press) return;
-  const p = toWorld(e);
-  if (Math.hypot(p.x - press.x, p.y - press.y) > 5) press.moved = true;
+  const point=toWorld(e);
+  sense.cursor={...sense.cursor,...point};
+  hand.update(point,performance.now());syncHand();
 });
 
 addEventListener('mouseup', e => {
   if (e.button !== 0 || !press) return;
-  if (!press.moved) poke = true;   // a pat, not a drag
-  press = null;
-  grab = null;
-  api.capture(false);
+  releaseHand(toWorld(e));
 });
