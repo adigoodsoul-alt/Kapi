@@ -170,6 +170,11 @@ RC7: ограниченные эффекты бытовых сцен, корот
 один предыдущий сеанс. См. docs/reports/RC7_RELEASE_REPORT.md.
 232/232 регрессий, 7/7 packaged, 96 модельных часов
 без нарушений. Следующий этап RC8.
+RC8: визуальные границы, матрица 63 имён, CueClock,
+лимиты ресурсов и локальная политика окон. 238/238
+регрессий, 7/7 packaged; 281 -> 0 обрезаний в
+288000 синтетических семплах. Ручная приёмка открыта.
+См. docs/reports/RC8_VISUAL_RELEASE_REPORT.md.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

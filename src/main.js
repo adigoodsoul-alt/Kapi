@@ -9,7 +9,7 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, shell } = 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fork } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
 
 import { loadSprites, formatProblems } from './render/manifest.js';
@@ -117,7 +117,16 @@ function reloadSprites(quiet = false) {
 }
 
 function spritePayload() {
-  return { set: sprites, baseUrl: `file:///${spritesDir.replace(/\\/g, '/')}`, version };
+  return { set: sprites, baseUrl: pathToFileURL(spritesDir).href.replace(/\/$/,''), version };
+}
+
+function protectLocalWindow(win){
+  const contents=win.webContents;
+  contents.setWindowOpenHandler(()=>({action:'deny'}));
+  for(const name of ['will-navigate','will-redirect','will-attach-webview'])
+    contents.on(name,event=>event.preventDefault());
+  contents.session.setPermissionRequestHandler((_contents,_permission,callback)=>callback(false));
+  contents.session.setPermissionCheckHandler(()=>false);
 }
 
 function watchSprites() {
@@ -179,8 +188,10 @@ function createOverlay() {
     webPreferences: {
       preload: path.join(root, 'src', 'preload.cjs'),
       backgroundThrottling: false,
+      nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,webviewTag:false,
     },
   });
+  protectLocalWindow(overlay);
   overlay.setAlwaysOnTop(true, 'screen-saver');
   overlay.setIgnoreMouseEvents(true);
   const win=overlay,budget=new RecoveryBudget();
@@ -324,8 +335,10 @@ function openPreview() {
   preview = new BrowserWindow({
     width: 1100, height: 760, title: 'Kapi — анимации',
     backgroundColor: '#14171c',
-    webPreferences: { preload: path.join(root, 'src', 'preload.cjs'), backgroundThrottling: !selfTest },
+    webPreferences: { preload: path.join(root, 'src', 'preload.cjs'), backgroundThrottling: !selfTest,
+      nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,webviewTag:false },
   });
+  protectLocalWindow(preview);
   preview.setMenuBarVisibility(false);
   preview.webContents.on('render-process-gone', () => { previewReady = false; });
   preview.webContents.once('did-finish-load', () => {

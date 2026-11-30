@@ -18,6 +18,8 @@ import {EmotionClock} from '../render/emotions.js';
 import {TurnClock} from '../render/turn-clock.js';
 import {PointerGesture} from './pointer-gesture.js';
 import {AnimationStats} from '../render/animation-stats.js';
+import {fitPresentation,fitLayer} from '../render/visual-bounds.js';
+import {CueClock} from '../render/cue-clock.js';
 
 const api = window.kapi;
 const renderer = new Renderer(document.getElementById('scene'));
@@ -26,6 +28,7 @@ const animator = new Animator();
 const motion = new MotionClock();
 const emotions = new EmotionClock();
 const turns = new TurnClock();
+const cues=new CueClock();
 const hand=new PointerGesture();
 const stats=new AnimationStats();
 let nextStats=0;
@@ -37,6 +40,7 @@ let sense = { cursor: null, idleSec: 0, hour: new Date().getHours(), click: null
 let windows = [], icons = [], typing = null;
 let press = null, grab = null, poke = false, click = null, hovered = false;
 let hitBox = null, lastKey = '', lastT = 0, lastRate = null;
+let visualOffset={x:0,y:0};
 let reportedReady = false;
 let quiet = false;
 let nextMemory = 0, lastTrust = null;
@@ -78,6 +82,7 @@ function applySprites({ set, baseUrl, version }) {
     motion.reset();
     emotions.reset();
     turns.reset();
+    cues.reset();
     updateBodyScale(set);
     // How long a one-shot state should last: taken from the animation, so a
     // longer drawing stretches the state by itself. A group lasts as long as
@@ -119,7 +124,9 @@ function syncHand(){press=hand.press;grab=hand.grab;}
 function cancelHand(){hand.cancel();syncHand();}
 function beginHand(point){
   if(quiet||!pet)return;
-  if(hand.begin(point,performance.now(),pet)){
+  // The press starts from the displayed anchor, including edge correction,
+  // so acquiring the body does not undo that correction under the cursor.
+  if(hand.begin(point,performance.now(),{x:pet.x+visualOffset.x,y:pet.y+visualOffset.y})){
     sense.cursor={...sense.cursor,...point};
     syncHand();
     click=null;
@@ -214,7 +221,7 @@ function tick() {
   if(press&&sense.cursor){hand.update(sense.cursor,now);syncHand();}
 
   const alpha = loop.advance(elapsed);
-  const hint = livingHint(pet,motionHint(pet, bank.set) || expression(pet) || moodHint(pet,bank.set),bank);
+  const hint = cues.sample(pet,livingHint(pet,motionHint(pet, bank.set) || expression(pet) || moodHint(pet,bank.set),bank),bank.set);
   const baseView = animator.update(pet.state, pet.stateSerial, elapsed,
     hint && bank.image(bank.set?.animations?.[hint]) ? hint : null,
     {distance:motion.distance,scale});
@@ -222,13 +229,17 @@ function tick() {
     bank.set?.visualFinal3?bank.set.animations.turn_sit:null;
   const {view,facing}=turns.sample(pet,baseView,bank.image(turnAnim)?turnAnim:null,quiet,
     !!press||hovered||!!grab);
-  const x = pet.prevX + (pet.x - pet.prevX) * alpha;
-  const y = pet.prevY + (pet.y - pet.prevY) * alpha;
+  const anchorX = Math.round(pet.prevX + (pet.x - pet.prevX) * alpha);
+  const anchorY = Math.round(pet.prevY + (pet.y - pet.prevY) * alpha);
 
   const frameBox=bank.box(view.anim,view.frame);
-  const prop=propHint(pet,view,quiet,frameBox,bank.set?.visualFinal2);
-  const encounter=encounterProp(pet,quiet);
-  const effects=emotions.sample(pet,view,frameBox,quiet,bank.set?.emotionEffects,bank.set?.visualFinal3);
+  const {x,y}=fitPresentation(view.anim,bank.envelope(view.anim),anchorX,anchorY,facing,scale,
+    world.areas,pet.mode==='held');
+  visualOffset={x:x-anchorX,y:y-anchorY};
+  const prop=fitLayer(propHint(pet,view,quiet,frameBox,bank.set?.visualFinal2),x,y,facing,scale,world.areas);
+  const encounter=fitLayer(encounterProp(pet,quiet),x,y,facing,scale,world.areas);
+  const effects=emotions.sample(pet,view,frameBox,quiet,bank.set?.emotionEffects,bank.set?.visualFinal3)
+    .map(e=>fitLayer(e,x,y,facing,scale,world.areas));
   const available=!!bank.image(view.anim);
   stats.sample(available?view.anim.name:null,
     available?[prop,encounter].filter(Boolean).map(p=>p.key.split(':')[0]):[],elapsed,!quiet,
@@ -237,7 +248,8 @@ function tick() {
     nextStats=pet.time+5;
     api.animationStats({...stats.drain(),activities:pet.activityStats.drain()});
   }
-  const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${facing}:${debug}:${prop?.key??''}:${encounter?.key??''}:${effects.map(e=>e.key).join(',')}`;
+  const layerKey=e=>e?e.key+':'+(e.worldX??'')+':'+(e.worldY??''):'';
+  const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${facing}:${debug}:${layerKey(prop)}:${layerKey(encounter)}:${effects.map(layerKey).join(',')}`;
   if (key !== lastKey) {
     lastKey = key;
     if (debug) { renderer.clearAll(); renderer.drawWorld(world); } else renderer.clear();

@@ -75,13 +75,14 @@ test('an older sprite load cannot overwrite a newer completed load', async () =>
   const pending = new Map();
   const original = globalThis.Image;
   globalThis.Image = class {
+    naturalWidth=10;naturalHeight=10;
     decode() { return new Promise(resolve => pending.set(this.src, resolve)); }
   };
   try {
     const bank = new SpriteBank();
     bank.measure = () => {};
-    const old = { animations: { idle: { file: 'old.png' } } };
-    const fresh = { animations: { idle: { file: 'fresh.png' } } };
+    const old = { animations: { idle: { file: 'old.png',width:10,height:10 } } };
+    const fresh = { animations: { idle: { file: 'fresh.png',width:10,height:10 } } };
     const a = bank.apply(old, 'file:///test', 1);
     const b = bank.apply(fresh, 'file:///test', 2);
     pending.get('file:///test/fresh.png?v=2')();
