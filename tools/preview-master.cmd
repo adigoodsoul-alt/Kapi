@@ -26,6 +26,8 @@ if /i "%~1"=="--final3" set "MOTION_FLAG=--final3"
 if /i "%~2"=="--final3" set "MOTION_FLAG=--final3"
 if /i "%~1"=="--final4" set "MOTION_FLAG=--final4"
 if /i "%~2"=="--final4" set "MOTION_FLAG=--final4"
+if /i "%~1"=="--lift" set "MOTION_FLAG=--lift"
+if /i "%~2"=="--lift" set "MOTION_FLAG=--lift"
 start "" /b /wait "%ELECTRON%" tools/master-art.js --preview "%RUN%\sprites" %MOTION_FLAG%
 if errorlevel 1 exit /b 3
 echo Preview: "%RUN%"

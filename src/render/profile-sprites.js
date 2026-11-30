@@ -17,14 +17,21 @@ export function spriteFingerprint(dir){
 
 // Existing directories, including incomplete/custom sets, belong to the
 // user. Only a genuinely new directory receives the bundled default pack.
-export function resolveProfileSprites(source,profile,log=console.log,previousFingerprint=null){
+export function resolveProfileSprites(source,profile,log=console.log,previousFingerprint=null,priorRC3Fingerprint=null){
   const legacy=path.join(profile,'sprites');
   const upgraded=path.join(profile,'sprites-rc3');
   // RC3 uses a separate directory for its stock pack. Never rename or
   // overwrite the old directory; an older executable can still use it.
   const known=typeof previousFingerprint==='string'&&/^[0-9a-f]{64}$/.test(previousFingerprint);
-  const mine=known&&(fs.existsSync(upgraded)||!fs.existsSync(legacy)||
+  let mine=known&&(fs.existsSync(upgraded)||!fs.existsSync(legacy)||
     spriteFingerprint(legacy)===previousFingerprint)?upgraded:legacy;
+  // RC5 has new authored art. Only switch a byte-identical stock pack,
+  // never a user's edited RC3/RC4 artwork. Keep both prior directories.
+  if(known&&/^[0-9a-f]{64}$/.test(priorRC3Fingerprint??'')&&mine===upgraded){
+    const newest=path.join(profile,'sprites-rc5');
+    if(fs.existsSync(newest)||!fs.existsSync(upgraded)||
+        spriteFingerprint(upgraded)===priorRC3Fingerprint)mine=newest;
+  }
   let staging;
   try{
     if(fs.existsSync(mine))return mine;

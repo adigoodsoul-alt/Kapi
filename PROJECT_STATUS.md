@@ -154,6 +154,11 @@ RC4: исправления обратной связи владельца — �
 прогоне, отдельный повтор тайм-аута PASS; четыре packaged PASS.
 dist/Kapi-2.0.0-rc.4-win-x64/Kapi.exe, графика RC3 сохранена.
 См. docs/reports/RC4_LIVE_FEEDBACK_REPORT.md.
+RC5: новый подъём/удержание без свечения, 7 кадров 14 fps
+и медленный 4-кадровый цикл. Графика в отдельном sprites-rc5,
+старые наборы и физика сохранены. 15/15 целевых тестов,
+6/6 упакованных сценариев при повторной проверке.
+См. docs/reports/RC5_LIFT_REPORT.md.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

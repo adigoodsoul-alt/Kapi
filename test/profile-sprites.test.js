@@ -73,3 +73,17 @@ test('RC3 fresh profile and failed initialization keep rollback possible',()=>fi
   assert.equal(resolveProfileSprites(source,profile,()=>{},fingerprint),path.join(profile,'sprites-rc3'));
   assert.equal(fs.existsSync(path.join(profile,'sprites')),false);
 }));
+test('RC5 installs new lift art separately only from exact previous stock artwork',()=>fixture((root,source,profile)=>{
+  const old=resolveProfileSprites(source,profile,()=>{},'a'.repeat(64));
+  assert.equal(old,path.join(profile,'sprites-rc3'));
+  const stock=spriteFingerprint(old);
+  fs.writeFileSync(path.join(source,'idle.png'),'new lift art');
+  fs.writeFileSync(path.join(old,'note.txt'),'custom');
+  assert.equal(resolveProfileSprites(source,profile,()=>{},'a'.repeat(64),stock),old);
+  fs.rmSync(path.join(old,'note.txt'));
+  const next=resolveProfileSprites(source,profile,()=>{},'a'.repeat(64),stock);
+  assert.equal(next,path.join(profile,'sprites-rc5'));
+  assert.equal(spriteFingerprint(old),stock);
+  assert.equal(fs.readFileSync(path.join(next,'idle.png'),'utf8'),'new lift art');
+  assert.equal(resolveProfileSprites(source,profile,()=>{},'a'.repeat(64)),old);
+}));

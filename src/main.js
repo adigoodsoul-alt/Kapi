@@ -57,7 +57,8 @@ let quitting=false;
 function resolveSpritesDir() {
   if (process.env.KAPI_SPRITES || !app.isPackaged) return spritesDir;
   return resolveProfileSprites(spritesDir,app.getPath('userData'),console.log,
-    releaseCandidate?packageInfo.kapiPreviousSpriteFingerprint:null);
+    releaseCandidate?packageInfo.kapiPreviousSpriteFingerprint:null,
+    releaseCandidate?packageInfo.kapiPriorRC3Fingerprint:null);
 }
 
 // Start with Windows, once, on the first run after installation. If the user
