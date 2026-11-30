@@ -93,7 +93,7 @@ test('autonomous play includes movement and rest without any cursor, reducing bo
     phases.add(pet.intentPhase);
     assert.equal(pet.mode,'ground');assert.ok(world.inBounds(pet.x,pet.y));
   }
-  assert.deepEqual([...phases],['playInvite','playMove','playFinish','playRest']);
+  assert.deepEqual([...phases],['playInvite','playMove','playFinish','playContinue','playRest']);
   assert.ok(Math.abs(pet.x-x)>90);
   assert.ok(pet.needs.boredom<0.8);
   pet.brain.hunger=0.9;assert.equal(action.can(pet),false);

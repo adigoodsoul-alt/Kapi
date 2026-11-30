@@ -58,7 +58,7 @@ for(const scenario of ['fresh','legacy','rc2-stock','rc2-custom','rc4-stock','rc
     original=hashes(path.join(profile,oldFolder));
     fs.writeFileSync(path.join(profile,'brain-memory.json'),'{"version":2,"trust":0.72,"rest":[60,0,0]}');
   }
-  const env={...process.env,KAPI_SELFTEST:'8',KAPI_PERF:'1',KAPI_PREVIEW:'1'};
+  const env={...process.env,KAPI_SELFTEST:'8',KAPI_PERF:'1',KAPI_PREVIEW:'1',KAPI_TEST_NO_CONTACT:'1'};
   for(const key of ['ELECTRON_RUN_AS_NODE','KAPI_SPRITES','KAPI_NO_UIA','KAPI_DEBUG','KAPI_TEST_RENDERER_CRASH'])delete env[key];
   const result=await new Promise((resolve,reject)=>{
     const child=spawn(path.join(dir,'Kapi.exe'),[`--user-data-dir=${profile}`],{env,cwd:dir,windowsHide:true});
@@ -72,6 +72,7 @@ for(const scenario of ['fresh','legacy','rc2-stock','rc2-custom','rc4-stock','rc
   assert.equal(result.code,0,result.out+'\n'+result.err);
   assert.ok(result.out.includes('selftest packaged=true version='+RC_VERSION),result.out);
   assert.match(result.out,/selftest ok/);
+  assert.match(result.out,/selftest contact disabled/);
   assert.match(result.out,/спрайты: всё в порядке/);
   assert.doesNotMatch(result.out,/сбой в/i);
   assert.doesNotMatch(result.err,/Uncaught|TypeError|ReferenceError|SyntaxError|Unhandled/i);
@@ -100,6 +101,8 @@ for(const scenario of ['fresh','legacy','rc2-stock','rc2-custom','rc4-stock','rc
   assert.equal(stats.version,1);
   assert.ok(Object.keys(stats.tracks).length>0,'no visible tracks counted');
   assert.ok(Object.values(stats.tracks).every(r=>Number.isSafeInteger(r.starts)&&r.seconds>=0));
+  assert.ok(stats.activities&&Object.keys(stats.activities).length>0,'no activity counters');
+  assert.ok(stats.effects&&typeof stats.effects==='object');
   console.log(scenario+': packaged RC, UIA, assets, profile PASS');
 }
 assert.deepEqual(hashes(bundle),expected);

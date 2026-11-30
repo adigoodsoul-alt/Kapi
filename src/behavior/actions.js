@@ -386,7 +386,10 @@ export function* selfPlay(pet) {
     if(!(yield* walkTo(pet,target)))return false;
   }
   pet.intentPhase='playFinish';
-  yield* hold(pet,'play',duration-1.5,{look:false});
+  // The roll is a single 1.2 s gesture, not a long frozen last pose.
+  yield* hold(pet,'play',1.2,{look:false});
+  pet.intentPhase='playContinue';
+  yield* hold(pet,'play',Math.max(0,duration-2.7),{look:false});
   pet.intentPhase='playRest';
   if(pet.brain.mood==='cheerful' && pet.brain.stress<0.2 && pet.time>=pet.delightUntil){
     pet.delightUntil=pet.time+180;

@@ -23,13 +23,22 @@ import { MouseCapture } from './sense/mouse-capture.js';
 import { GetWindowRect, GetAsyncKeyState } from './sense/win32.js';
 import {RecoveryBudget} from './render/recovery-budget.js';
 import {resolveProfileSprites} from './render/profile-sprites.js';
-import {mergeStats} from './render/animation-stats.js';
+import {StatsStore} from './render/stats-store.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let spritesDir = process.env.KAPI_SPRITES ? path.resolve(process.env.KAPI_SPRITES) : path.join(root, 'sprites');
 // Switches for tests and for looking at things by hand; the tray is the
 // interface for everything else.
 const selfTest = Number(process.env.KAPI_SELFTEST || 0);
+// Profile-migration smoke tests must not learn from the operator's mouse.
+// Only an explicitly isolated selftest may opt into this mode.
+const testNoContact=!!selfTest&&process.env.KAPI_TEST_NO_CONTACT==='1'&&
+  process.argv.some(a=>a.startsWith('--user-data-dir='));
+function sensorPayload(snap){
+  if(!testNoContact)return snap;
+  const {cursor,click,hover,...rest}=snap;
+  return rest;
+}
 const packageInfo=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 const releaseCandidate=packageInfo.kapiReleaseCandidate===true;
 // RC must never pick up the installed 1.0 profile by default.
@@ -49,8 +58,7 @@ let watcher = null, watcherTimer = null, watchTyping = !process.env.KAPI_NO_UIA,
 let overlayReady = false, previewReady = false;
 let quiet = false;
 let quitting=false;
-const animationStats={version:1,tracks:Object.create(null),scenes:Object.create(null)};
-let statsWarned=false;
+let statsStore=null;
 
 // --- installed copy ----------------------------------------------------------
 
@@ -211,7 +219,7 @@ function createOverlay() {
     });
     ownWindows.add(hwndOf(overlay));
     sensors.start();
-    overlay.webContents.send('sense',sensors.snapshot());
+    overlay.webContents.send('sense',sensorPayload(sensors.snapshot()));
     startCaretWatcher();
   };
   overlay.once('ready-to-show', () => {
@@ -239,6 +247,7 @@ function createOverlay() {
 // the cursor moves and when she moves, so a still cursor she walked away
 // from stops holding the mouse.
 function updateMousePass(cursor = lastCursor) {
+  if(testNoContact)return;
   if (quiet) {
     if (cursor) lastCursor = cursor;
     return;
@@ -421,6 +430,7 @@ if (!app.requestSingleInstanceLock()) {
 
 app.whenReady().then(() => {
   if(selfTest)console.log('selftest packaged='+app.isPackaged+' version='+app.getVersion());
+  if(testNoContact)console.log('selftest contact disabled');
   spritesDir = resolveSpritesDir();
   setupAutostart();
   personality = loadPersonality();
@@ -438,6 +448,7 @@ app.whenReady().then(() => {
     skipWindows: ownWindows,
     iconMode: process.env.KAPI_ICONS || null,
     onButtons: (leftDown, now, point) => {
+      if(testNoContact)return false;
       const live=overlayReady&&!quiet&&overlay&&!overlay.isDestroyed()&&!overlay.webContents.isCrashed();
       const inside=hitBox&&point.x>=hitBox.x+12&&point.x<=hitBox.x+hitBox.w-12&&
         point.y>=hitBox.y+12&&point.y<=hitBox.y+hitBox.h-12;
@@ -460,7 +471,7 @@ app.whenReady().then(() => {
     onUpdate: snap => {
       if (typeof snap.quiet === 'boolean') setQuiet(snap.quiet);
       if (snap.cursor) updateMousePass(snap.cursor);
-      if (overlay && !overlay.isDestroyed()&&!overlay.webContents.isCrashed()) overlay.webContents.send('sense', snap);
+      if (overlay && !overlay.isDestroyed()&&!overlay.webContents.isCrashed()) overlay.webContents.send('sense', sensorPayload(snap));
     },
   });
   ipcMain.on('hit', (e, box) => {
@@ -471,7 +482,7 @@ app.whenReady().then(() => {
     updateMousePass();
   });
   ipcMain.on('capture', (e, on) => {
-    if (quiet || e.sender !== overlay?.webContents || typeof on !== 'boolean') return;
+    if (testNoContact || quiet || e.sender !== overlay?.webContents || typeof on !== 'boolean') return;
     capture.set(on);
     updateMousePass();
   });
@@ -481,14 +492,8 @@ app.whenReady().then(() => {
   });
   ipcMain.on('animation-stats',(e,delta)=>{
     if(e.sender!==overlay?.webContents)return;
-    mergeStats(animationStats,delta,Object.keys(sprites?.animations??{}));
-    const file=path.join(app.getPath('userData'),'animation-stats.json');
-    try{
-      fs.writeFileSync(file+'.tmp',JSON.stringify(animationStats),{encoding:'utf8',mode:0o600});
-      fs.renameSync(file+'.tmp',file);
-    }catch(err){
-      if(!statsWarned){statsWarned=true;console.log('статистика анимаций: '+err.message);}
-    }
+    statsStore??=new StatsStore(app.getPath('userData'));
+    statsStore.save(delta,Object.keys(sprites?.animations??{}));
   });
   ipcMain.on('rate', (e, rate) => {if(e.sender===overlay?.webContents)sensors?.setRate(rate);});
   ipcMain.on('log', (_e, msg) => console.log(String(msg).slice(0, 2000)));

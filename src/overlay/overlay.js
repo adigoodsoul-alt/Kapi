@@ -182,7 +182,7 @@ function reportFailure(where, err) {
     api.log(`сбой в ${where} (${failures}-й): ${err && err.stack ? err.stack.split('\n').slice(0, 3).join(' | ') : err}`);
   }
   if (!pet) return;
-  pet.script = null;
+  pet.endScript();
   pet.intentPhase = null;
   pet.dailyCue = null;
   pet.rare.active = null;
@@ -229,11 +229,13 @@ function tick() {
   const prop=propHint(pet,view,quiet,frameBox,bank.set?.visualFinal2);
   const encounter=encounterProp(pet,quiet);
   const effects=emotions.sample(pet,view,frameBox,quiet,bank.set?.emotionEffects,bank.set?.visualFinal3);
-  stats.sample(bank.image(view.anim)?view.anim.name:null,
-    [prop,encounter].filter(Boolean).map(p=>p.key.split(':')[0]),elapsed,!quiet);
+  const available=!!bank.image(view.anim);
+  stats.sample(available?view.anim.name:null,
+    available?[prop,encounter].filter(Boolean).map(p=>p.key.split(':')[0]):[],elapsed,!quiet,
+    available?effects.map(e=>e.key.split(':')[0]):[]);
   if(pet.time>=nextStats){
     nextStats=pet.time+5;
-    api.animationStats(stats.drain());
+    api.animationStats({...stats.drain(),activities:pet.activityStats.drain()});
   }
   const key = `${view.anim ? view.anim.name : view.missing}:${view.frame}:${Math.round(x)}:${Math.round(y)}:${facing}:${debug}:${prop?.key??''}:${encounter?.key??''}:${effects.map(e=>e.key).join(',')}`;
   if (key !== lastKey) {

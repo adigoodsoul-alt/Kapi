@@ -11,7 +11,7 @@ import {STATES} from '../src/behavior/states.js';
 import {spriteFingerprint} from '../src/render/profile-sprites.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-export const RC_VERSION='2.0.0-rc.6';
+export const RC_VERSION='2.0.0-rc.7';
 export function buildRC(destination){
   if(process.platform!=='win32'||process.arch!=='x64')throw Error('Windows x64 required');
   const out=path.resolve(destination);

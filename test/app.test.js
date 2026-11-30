@@ -17,7 +17,7 @@ const CRASH = /Uncaught|TypeError|ReferenceError|SyntaxError|Unhandled|not a fun
 
 function runApp(spritesDir, seconds = 4, preview = false, memory = null, crash = false) {
   return new Promise((resolve, reject) => {
-    const env = { ...process.env, KAPI_SPRITES: spritesDir, KAPI_SELFTEST: String(seconds) };
+    const env = { ...process.env, KAPI_SPRITES: spritesDir, KAPI_SELFTEST: String(seconds), KAPI_TEST_NO_CONTACT:'1' };
     // Some terminals export this; it would run Electron as plain Node.
     delete env.ELECTRON_RUN_AS_NODE;
     if(crash)env.KAPI_TEST_RENDERER_CRASH='1';else delete env.KAPI_TEST_RENDERER_CRASH;

@@ -14,6 +14,7 @@ import { Novelty } from './novelty.js';
 import { Habits } from './habits.js';
 import { RareEvents } from './rare.js';
 import { MicroEvents } from './micro.js';
+import { ActivityStats } from './activity-stats.js';
 import { Encounters } from './encounters.js';
 import { Continuity } from './continuity.js';
 import { TerrainMemory, planClimbRoute } from '../world/navigation.js';
@@ -41,6 +42,7 @@ export class Pet {
     this.habits = new Habits(this.brain.memory.habits);
     this.rare = new RareEvents(seed ?? this.persona.seed ?? 1);
     this.micro = new MicroEvents(seed ?? this.persona.seed ?? 1);
+    this.activityStats = new ActivityStats();
     this.encounters = new Encounters(seed ?? this.persona.seed ?? 1);
     this.continuity = new Continuity();
     this.stroke = new StrokeGesture();
@@ -308,6 +310,7 @@ export class Pet {
     if (this.mode === 'climb' && name !== 'dragged') this.startFalling();
     this.script = { name, gen, priority, action, score, habitBefore: this.habits.measure(name,this),
       previous, sequenceBefore:this.continuity.measure(name,this) };
+    this.activityStats.add('action',name,'starts');
     this.intentPhase = null;
     this.dailyCue = null;
     this.rare.active = null;
@@ -315,9 +318,12 @@ export class Pet {
     this.mealRate = null;
   }
 
-  endScript() {
+  endScript(completed=false) {
     const s = this.script;
     if (!s) return;
+    this.activityStats.add('action',s.name,completed?'completed':'cancelled');
+    this.rare.cancel(this);
+    this.micro.cancel(this);
     if (s.action) this.cooldowns[s.action.name] = this.time + s.action.cooldown;
     if(s.name==='butterflyTrip')this.encounters.clear();
     this.script = null;
@@ -335,9 +341,11 @@ export class Pet {
       (this.cooldowns.eat??0)<=this.time&&!c.pointerDown&&!c.hovered&&!c.gentleHand)
       return {action:eat,u:2};
     let best = null;
+    const candidates=[];
     for (const a of ACTIONS) {
-      if ((this.cooldowns[a.name] || 0) > this.time) continue;
-      if (a.can && !a.can(this, c)) continue;
+      if ((this.cooldowns[a.name] || 0) > this.time) {this.activityStats.add('action',a.name,'cooldown');continue;}
+      if (a.can && !a.can(this, c)) {this.activityStats.add('action',a.name,'blocked');continue;}
+      candidates.push(a.name);
       const repeats = this.recent.filter(n => n === a.name).length;
       const u = a.score(this, c) + this.brain.bias(a.name) + this.brain.moodBias(a.name) + this.habits.bias(a.name)
         + this.varietyBias(a.name,c)
@@ -345,6 +353,7 @@ export class Pet {
           ?0:this.continuity.bias(a.name,this.time)) + this.rng.gauss() * 0.08 - 0.12 * repeats;
       if (!best || u > best.u) best = { action: a, u };
     }
+    for(const n of candidates)if(n!==best?.action.name)this.activityStats.add('action',n,'superseded');
     return best;
   }
 
@@ -408,7 +417,7 @@ export class Pet {
       if(this.script.action&&result.value!==false)this.habits.complete(this.script.name,this.script.habitBefore,this);
       const {name,action,previous,sequenceBefore}=this.script;
       const after=this.continuity.measure(name,this);
-      this.endScript();
+      this.endScript(result.value!==false);
       if(action&&result.value!==false&&!c.quiet)
         this.continuity.finish(name,previous,after===null||sequenceBefore===null?null:(after-sequenceBefore)/.12,this.time);
     }

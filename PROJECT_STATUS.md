@@ -164,6 +164,12 @@ RC6: полноценная трапеза, самостоятельные ми�
 226/226 регрессий, 7/7 упакованных сценариев. Графика RC5
 не изменена. dist/Kapi-2.0.0-rc.6-win-x64/Kapi.exe.
 См. docs/RC6_PLAN.md и docs/reports/RC6_LIFE_REPORT.md.
+Цель — выпуск Kapi 2.0.0, критерии docs/RELEASE_GATE.md.
+RC7: ограниченные эффекты бытовых сцен, короткий перекат,
+общий cooldown scratch, агрегаты действий и причин отказа,
+один предыдущий сеанс. См. docs/reports/RC7_RELEASE_REPORT.md.
+232/232 регрессий, 7/7 packaged, 96 модельных часов
+без нарушений. Следующий этап RC8.
 См. TASK_01.md, TASK_02.md, TASK_03.md, TASK_04.md, TASK_05.md,
 docs/WORLD_2.md, docs/ANIMATION_2.md,
 ROADMAP.md и CHANGELOG.md.

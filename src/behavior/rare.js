@@ -1,6 +1,10 @@
 import {makeRng} from './rng.js';
+import {blockedReason} from './activity-stats.js';
 const DURATIONS={sneeze:.7,scratch:1.2,hiccup:.8,dream:1.5,mandarin:2.4,butterfly:4,bath:6};
 const SCENES={mandarin:[8,15],butterfly:[10,20],bath:[15,30]};
+// Visual duration is independent of the total needs benefit.
+const BENEFIT={mandarin:.075,butterfly:.10,bath:.09};
+export const SCRATCH_INTERVAL=90;
 // Independent seeded stream: presentation events do not consume Utility AI RNG.
 export class RareEvents {
   constructor(seed){
@@ -10,6 +14,11 @@ export class RareEvents {
     this.lastMeal=-Infinity;
     this.lastState=null;
     this.cooldowns={};
+    this.nextDiagnostic=0;
+  }
+  cancel(p){
+    if(this.active)p.activityStats?.add('rare',this.active.name,'cancelled');
+    this.active=null;
   }
   eligible(p){
     const c=p.ctx;
@@ -37,21 +46,36 @@ export class RareEvents {
     if(this.active){
       if(p.stateSerial!==this.active.serial||
          p.support?.src!==this.active.src||
-         !eligible.includes(this.active.name))this.active=null;
+         !eligible.includes(this.active.name))this.cancel(p);
       else if(p.time>=this.active.until){
         p.habits?.complete(this.active.name,this.active.before,p);
+        p.activityStats?.add('rare',this.active.name,'completed');
         this.active=null;
       }
       else if(dt>0){
-        if(this.active.name==='bath')p.brain.stress=Math.max(0,p.brain.stress-.018*dt);
-        if(this.active.name==='butterfly')p.needs.curiosity=Math.max(0,p.needs.curiosity-.025*dt);
-        if(this.active.name==='mandarin')p.brain.joy=Math.min(1,p.brain.joy+.025*dt);
+        const a=this.active;
+        const budget=BENEFIT[a.name]??0;
+        // A bath gives immediate relief, but the longer visual ritual
+        // cannot keep generating additional reward indefinitely.
+        const rate=a.name==='bath'?.018:budget/Math.max(.001,a.until-a.started);
+        const benefit=Math.max(0,Math.min(budget-(a.benefitSpent??0),rate*dt));
+        a.benefitSpent=(a.benefitSpent??0)+benefit;
+        if(a.name==='bath')p.brain.stress=Math.max(0,p.brain.stress-benefit);
+        if(a.name==='butterfly')p.needs.curiosity=Math.max(0,p.needs.curiosity-benefit);
+        if(a.name==='mandarin')p.brain.joy=Math.min(1,p.brain.joy+benefit);
       }
       return;
     }
-    if(p.time<this.next||!eligible.length||p.micro?.active||p.encounters?.object)return;
+    if(p.time<this.next)return;
+    const report=reason=>{
+      if(p.time<this.nextDiagnostic)return;
+      this.nextDiagnostic=p.time+5;
+      p.activityStats?.add('rare','scheduler',reason);
+    };
+    if(p.micro?.active||p.encounters?.object){report('occupied');return;}
+    if(!eligible.length){report(blockedReason(p));return;}
     const choices=eligible.filter(n=>(this.cooldowns[n]??0)<=p.time);
-    if(!choices.length)return;
+    if(!choices.length){report('cooldown');return;}
     const trait={mandarin:p.persona.playfulness,butterfly:p.persona.curiosity,bath:p.persona.laziness};
     const weights=choices.map(name=>(1+5*(p.habits?.bias(name)??0))*
       (Object.hasOwn(trait,name) ? .5+1.5*(trait[name]??.5) : 1));
@@ -60,8 +84,9 @@ export class RareEvents {
     const duration=SCENES[name]?this.rng.range(...SCENES[name]):DURATIONS[name];
     this.active={name,serial:p.stateSerial,src:p.support?.src,started:p.time,until:p.time+duration,
       before:p.habits?.measure(name,p)};
+    p.activityStats?.add('rare',name,'starts');
     this.cooldowns[name]=p.time+(name==='dream'?900:
-      Object.hasOwn(SCENES,name)?240:90);
+      Object.hasOwn(SCENES,name)?240:SCRATCH_INTERVAL);
     this.next=p.time+duration+this.rng.range(45,90);
   }
   get cue(){return this.active?'rare_'+this.active.name:null;}
