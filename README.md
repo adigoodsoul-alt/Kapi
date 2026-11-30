@@ -1,4 +1,46 @@
-# Kapi — капибара на рабочем столе
+<div align="center">
+
+# 🐾 Kapi
+
+### Живая пиксельная капибара на рабочем столе Windows
+
+Самостоятельно гуляет, играет, спит, ест арбуз, реагирует на мышь и постепенно привыкает к тебе.
+
+[![Скачать Kapi 2.0.0](https://img.shields.io/badge/Скачать_Kapi-v2.0.0_(.exe)-2ea44f?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/adigoodsoul-alt/Kapi/releases/download/v2.0.0/Kapi-Setup-2.0.0.exe)
+[![Релизы](https://img.shields.io/github/v/release/adigoodsoul-alt/Kapi?include_prereleases&style=for-the-badge&color=blue&logo=github)](https://github.com/adigoodsoul-alt/Kapi/releases)
+[![Windows x64](https://img.shields.io/badge/Windows_10%2F11-x64-0078D4?style=for-the-badge&logo=windows)](https://github.com/adigoodsoul-alt/Kapi/releases/tag/v2.0.0)
+
+<br/>
+
+**[⬇ СКАЧАТЬ УСТАНОВЩИК KAPI 2.0.0 (EXE, 159 МБ)](https://github.com/adigoodsoul-alt/Kapi/releases/download/v2.0.0/Kapi-Setup-2.0.0.exe)**
+
+*Офлайн-установка для текущего пользователя, без прав администратора. Память и характер сохраняются при обновлении.*
+
+[Все версии](https://github.com/adigoodsoul-alt/Kapi/releases) · [SHA-256](https://github.com/adigoodsoul-alt/Kapi/releases/download/v2.0.0/Kapi-Setup-2.0.0.exe.sha256)
+
+Предварительный релиз. Установщик не подписан цифровым сертификатом.
+
+</div>
+
+---
+
+## Быстрый старт
+
+1. [Скачайте установщик](https://github.com/adigoodsoul-alt/Kapi/releases/download/v2.0.0/Kapi-Setup-2.0.0.exe).
+2. Если Капи уже запущена, завершите её через меню в трее.
+3. Запустите установщик, подтвердите установку и откройте Kapi 2.
+
+Чтобы открыть меню Капи, зажмите **B** и щёлкните по значку в трее.
+
+## Возможности
+
+- 63 анимационные записи и 12 эмоциональных эффектов.
+- Самостоятельные прогулки, исследование окон, сон, купание и еда.
+- Поглаживание, перенос мышью и индивидуальный характер.
+- Локальная долговременная память без телеметрии приложения.
+- Обновление поверх предыдущей версии и откат с сохранением профиля.
+
+## О проекте
 
 > Разбор проекта: [CLAUDE.md](CLAUDE.md) — инструкция для правок,
 > [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — слои и контракты,
@@ -72,7 +114,7 @@ RC8 защищает загрузку пользовательских PNG и м
 ## Установка
 
 1. Закрой запущенную RC через B + щелчок по значку в трее → «Выход».
-2. Запусти `dist/Kapi-Setup-2.0.0.exe` и подтверди установку.
+2. [Скачай Kapi-Setup-2.0.0.exe](https://github.com/adigoodsoul-alt/Kapi/releases/download/v2.0.0/Kapi-Setup-2.0.0.exe), запусти и подтверди установку.
 3. Запусти Kapi через ярлык «Kapi 2» или предложенный запуск.
 
 Установка для текущего пользователя в
