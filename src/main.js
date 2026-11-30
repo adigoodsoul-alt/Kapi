@@ -40,7 +40,7 @@ function sensorPayload(snap){
   return rest;
 }
 const packageInfo=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
-const releaseCandidate=packageInfo.kapiReleaseCandidate===true;
+const releaseCandidate=packageInfo.kapiReleaseCandidate===true||packageInfo.kapiManagedProfile===true;
 // RC must never pick up the installed 1.0 profile by default.
 if(releaseCandidate&&!process.argv.some(a=>a==='--user-data-dir'||a.startsWith('--user-data-dir='))){
   const profile=path.join(app.getPath('appData'),'kapi-rc1');

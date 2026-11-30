@@ -135,3 +135,9 @@ RC8: проверка границ непрозрачного силуэта, н
 визуального сдвига, CueClock, лимиты PNG и манифеста,
 локальная политика окон. Все спрайты RC7 сохранены.
 См. docs/reports/RC8_VISUAL_RELEASE_REPORT.md.
+2.0.0: автономный установщик .NET Framework (NSIS
+недоступен), per-user Kapi2/app и previous, без доступа
+к профилю. kapiManagedProfile сохраняет kapi-rc1.
+Версия package.json/lock, сборка tools/build-release.cmd,
+изолированный тест tools/test-installer.cmd. Открытые
+ворота в docs/RELEASE_GATE.md и RELEASE_2_REPORT.md.

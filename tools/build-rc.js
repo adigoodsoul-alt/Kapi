@@ -11,7 +11,7 @@ import {STATES} from '../src/behavior/states.js';
 import {spriteFingerprint} from '../src/render/profile-sprites.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-export const RC_VERSION='2.0.0-rc.8';
+export const RC_VERSION=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version;
 export function buildRC(destination){
   if(process.platform!=='win32'||process.arch!=='x64')throw Error('Windows x64 required');
   const out=path.resolve(destination);
@@ -20,6 +20,7 @@ export function buildRC(destination){
   const modules=path.join(root,'node_modules');
   const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
   const lock=JSON.parse(fs.readFileSync(path.join(root,'package-lock.json'),'utf8'));
+  if(lock.version!==pkg.version||lock.packages['']?.version!==pkg.version)throw Error('root version lock mismatch');
   for(const name of ['electron','koffi','@koromix/koffi-win32-x64']){
     const installed=JSON.parse(fs.readFileSync(path.join(modules,name,'package.json'),'utf8')).version;
     if(installed!==lock.packages['node_modules/'+name]?.version)throw Error('lock mismatch: '+name);
@@ -58,7 +59,7 @@ export function buildRC(destination){
   }
   const {name,description,author,main,type,dependencies}=pkg;
   fs.writeFileSync(path.join(app,'package.json'),JSON.stringify({
-    name,description,author,main,type,dependencies,version:RC_VERSION,productName:'Kapi',private:true,kapiReleaseCandidate:true,
+    name,description,author,main,type,dependencies,version:RC_VERSION,productName:'Kapi',private:true,kapiManagedProfile:true,
     kapiPreviousSpriteFingerprint:previousFingerprint,kapiPriorRC3Fingerprint:priorRC3Fingerprint
   },null,2));
   const files=fs.readdirSync(sprites).sort().map(name=>({name,sha256:createHash('sha256').update(fs.readFileSync(path.join(sprites,name))).digest('hex')}));
