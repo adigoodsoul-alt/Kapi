@@ -20,6 +20,14 @@
 
 Предварительный релиз. Установщик не подписан цифровым сертификатом.
 
+### 🎬 Знакомьтесь, Капи
+
+[![Капи ест арбуз — кадр из трейлера Kapi 2.0](docs/media/kapi-trailer-preview.jpg)](https://github.com/adigoodsoul-alt/Kapi/releases/download/v2.0.0/Kapi-Trailer-2.0.mp4)
+
+[![Смотреть трейлер](https://img.shields.io/badge/Смотреть_трейлер-30_сек-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/adigoodsoul-alt/Kapi/releases/download/v2.0.0/Kapi-Trailer-2.0.mp4)
+
+*30 секунд из жизни Капи · Full HD · MP4, 9,9 МБ*
+
 </div>
 
 ---
